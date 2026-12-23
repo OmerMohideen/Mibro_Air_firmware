@@ -41,6 +41,6 @@ Own watch system for the Mibro Air (XPAW001, HS6621AG, Cortex-M4F). Read `docs/H
 ## Next steps
 
 1. Measure battery life, alarms, steps and freezes over a few days.
-2. Battery saving: dimmer or timed always-on screen, fewer pulse checks, deeper sleep.
+2. Battery saving: dimmer or timed always-on screen, fewer pulse checks, deeper sleep (extended sleep, see `docs/REFERENCES.md`; its registers are not known yet).
 3. Use the watchdog: it is paused, so a complete freeze still needs a power cut.
 4. Bluetooth: notifications, time, music, find phone. The Bluetooth code is in the chip's own memory at 0x08000000. Nothing tried yet.

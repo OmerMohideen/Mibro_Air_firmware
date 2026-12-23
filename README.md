@@ -56,7 +56,7 @@ This makes `build/mibro_os.bat`:
 | `prebuilt` | the install, go-back and status scripts. Building these needs a backup of the original firmware |
 | `tests` | a simulated watch, the tests, and `preview.py` to draw screens on a PC |
 | `tools` | scripts that make the backups. They only read |
-| `docs` | [how the chip works](docs/HARDWARE.md), building, and safety rules |
+| `docs` | [how the chip works](docs/HARDWARE.md), [SDK, data sheets and links](docs/REFERENCES.md), building, and safety rules |
 
 GitHub builds every change. A release also has `SHA256SUMS.txt`, to check the downloads: `sha256sum -c SHA256SUMS.txt`.
 

@@ -162,6 +162,6 @@ After 20 seconds of running, my system sets the count of failed starts back to 0
 
 ## 11. Not done yet
 
-- **Bluetooth:** notifications, setting the time, music, finding the phone. The Bluetooth code is in the chip's own memory (08000000), so it looks possible, but nothing has been tried.
+- **Bluetooth:** notifications, setting the time, music, finding the phone. The Bluetooth code is in the chip's own memory (08000000), so it looks possible, but nothing has been tried. See [REFERENCES.md](REFERENCES.md) for the parts we found.
 - **A complete freeze** still needs a power cut, because the watchdog is paused.
 - **Battery life** with my system has not been measured over several days.

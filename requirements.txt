@@ -1,0 +1,4 @@
+# For the tests and the screen preview. Building the firmware needs only python3.
+numpy
+pillow
+unicorn==2.1.4

@@ -1,0 +1,97 @@
+# Builds the firmware for every push and pull request.
+# A tag such as v31 also makes a release with the finished scripts.
+#
+# The tests in tests/run_all.sh and the installer need the original firmware from a private backup, so they
+# can only run on the owner's PC. Run them, and try the build on the watch, before you push a tag.
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 clang-format-18 lld-18 llvm-18
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+          pip install -r requirements.txt ruff==0.17.8
+
+      - name: No private files
+        run: |
+          if git ls-files | grep -E '\.bin$|^backup_PRIVATE/|^build/'; then exit 1; fi
+
+      - name: Check the code style
+        run: |
+          ruff check .
+          ruff format --check .
+          find . -name '*.[ch]' ! -name fonts.c -print0 | xargs -0 clang-format --dry-run -Werror
+
+      - name: Build
+        run: |
+          sh bootloader/build.sh
+          sh firmware/build.sh
+
+      - name: No forbidden J-Link commands
+        run: |
+          if grep -niE 'erase|loadbin|loadfile|unlock' build/mibro_os.bat; then exit 1; fi
+
+      - name: Draw every screen in the simulator
+        run: python3 tests/gallery.py build
+
+      - name: Collect the scripts
+        run: |
+          mkdir dist
+          cp build/mibro_os.bat prebuilt/*.bat tools/backup_*.bat dist/
+          cd dist && sha256sum *.bat | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mibro-air-firmware
+          path: dist
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: build/*.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag must be the version in the code
+        run: grep -qxF "#define VERSION \"${GITHUB_REF_NAME#v}\"" firmware/src/version.h
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: mibro-air-firmware
+          path: dist
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes \
+            --notes "Read the warning and the steps in the README first. This can make a watch unusable."

@@ -1,0 +1,12 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 110
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SortIncludes: Never
+InsertBraces: true
+AlignConsecutiveMacros: Consecutive
+SeparateDefinitionBlocks: Always
+AttributeMacros: [COLD, FAR]
+StatementMacros: [SMALL_CODE_BEGIN, SMALL_CODE_END]

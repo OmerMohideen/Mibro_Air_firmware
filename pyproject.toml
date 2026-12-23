@@ -1,0 +1,12 @@
+# Settings for ruff, the Python formatter and checker: `ruff format . && ruff check .`
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["E731", "E741", "B007"]  # short names and small lambdas are fine in the simulator
+
+[tool.ruff.lint.per-file-ignores]
+"tests/emulator.py" = ["F403", "F405"]  # the names of the emulator's registers and hooks
+"tests/test_installer.py" = ["F403", "F405", "E402"]

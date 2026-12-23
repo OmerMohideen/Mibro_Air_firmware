@@ -1,0 +1,214 @@
+@echo off
+setlocal EnableDelayedExpansion
+title Mibro Air - my own watch system @VERSION@
+if not defined JLINK set "JLINK=A:\Program Files\SEGGER\JLink_V1016\JLink.exe"
+if not exist "%JLINK%" set "JLINK=%ProgramFiles%\SEGGER\JLink\JLink.exe"
+set "OUT=C:\Users\Public\mibro\os"
+if not exist "%JLINK%" (
+  echo Could not find "%JLINK%"
+  echo Install the J-Link software, or set JLINK to the full path of JLink.exe first.
+  pause
+  exit /b 1
+)
+if not exist "%OUT%" mkdir "%OUT%"
+
+echo This starts or updates my own watch system. It works with the original watch
+echo running, and from now on also with my system running.
+echo.
+echo   UPDATE  starts it, and keeps a copy in the watch for starting without the PC.
+echo           The copy goes to the unused 256 KB part of the 8 MB picture chip. The
+echo           newest good copy that is already there stays as a spare. Your steps and
+echo           settings are kept in two small blocks at the end of the same chip.
+echo   TRY     only runs it from RAM. Nothing is written to any chip.
+echo.
+echo The chip the watch starts from is not written.
+echo.
+set "ANSWER="
+set /p "ANSWER=Turn the watch screen ON, then type UPDATE or TRY: "
+set "SAVEKEY=0x0"
+set "STOREKEY=0x0"
+set "WAIT=3000"
+if /i "%ANSWER%"=="TRY" goto agreed
+if /i not "%ANSWER%"=="UPDATE" (
+  echo Cancelled. Nothing was changed.
+  pause
+  exit /b
+)
+set "SAVEKEY=0x53415645"
+set "STOREKEY=0x53544F52"
+set "WAIT=15000"
+echo The screen will wait up to 12 seconds before it starts. Do not unplug.
+:agreed
+
+rem ---- Step 1: read only checks ----
+> "%OUT%\check.jlink" echo halt
+for %%A in (00022C5C 00022C1C 00026D74 00026DDC 40000004 2002B08C 2002BD0C 2002BD10 2002B358 400E0024 20035004 20035008 2003500C) do >>"%OUT%\check.jlink" echo mem32 0x%%A 1
+>>"%OUT%\check.jlink" echo mem32 0x20037CB0 2
+>>"%OUT%\check.jlink" echo exit
+set "TRY=0"
+:check
+set /a TRY+=1
+echo Checking the watch, try %TRY%
+"%JLINK%" -device CORTEX-M4 -if SWD -speed 1000 -autoconnect 1 -CommandFile "%OUT%\check.jlink" > "%OUT%\check.txt" 2>&1
+for %%A in (2002B08C 2002BD0C 2002BD10 2002B358 400E0024 20035004 20035008 2003500C) do (
+  set "V_%%A="
+  for /f "tokens=3" %%V in ('findstr /b /c:"%%A = " "%OUT%\check.txt"') do set "V_%%A=%%V"
+)
+if defined V_2002B08C if defined V_2002BD0C if defined V_2002BD10 if defined V_400E0024 goto checked
+if %TRY% LSS 15 (
+  ping -n 2 127.0.0.1 >nul
+  goto check
+)
+echo Could not read the watch. Nothing was changed.
+goto end
+
+:checked
+set "MARK="
+for /f "tokens=4" %%V in ('findstr /b /c:"20037CB0 = " "%OUT%\check.txt"') do set "MARK=%%V"
+if "%MARK%"=="4D594F53" (
+  echo My own system is running now. Updating it.
+  goto known
+)
+set "BAD="
+findstr /b /c:"00022C5C = 4FF0E92D" "%OUT%\check.txt" >nul || set "BAD=1"
+findstr /b /c:"00022C1C = 4C0EB5F0" "%OUT%\check.txt" >nul || set "BAD=1"
+findstr /b /c:"00026D74 = F1B0B510" "%OUT%\check.txt" >nul || set "BAD=1"
+findstr /b /c:"00026DDC = 460DB570" "%OUT%\check.txt" >nul || set "BAD=1"
+findstr /b /c:"40000004 = 10A16621" "%OUT%\check.txt" >nul || set "BAD=1"
+if defined BAD (
+  echo The firmware in RAM is not the version I expected. Nothing was changed.
+  goto end
+)
+if not "%V_2002B08C:~6,2%"=="01" (
+  echo The screen is off. Nothing was changed. Wake it and run this again.
+  goto end
+)
+if not "%V_2002BD0C:~0,2%%V_2002BD10:~6,2%"=="0001" (
+  echo The screen mode is not the one I expected. Nothing was changed.
+  goto end
+)
+:known
+set /a "NEWWD=0x%V_400E0024% | 0x08000000"
+call :hex %NEWWD% WD
+
+rem ---- Step 2: park the original firmware, then copy the program into RAM ----
+echo Copying the program into RAM. This takes up to a minute...
+set "C=%OUT%\load.jlink"
+> "%C%" echo halt
+>>"%C%" echo w4 0x400E0024 0x%WD%
+>>"%C%" echo w4 0xE000E180 0xFFFFFFFF
+>>"%C%" echo w4 0xE000E184 0xFFFFFFFF
+>>"%C%" echo w4 0xE000E010 0x0
+>>"%C%" echo w4 0x20037F00 0xE7FEB672
+>>"%C%" echo w4 0xE000ED04 0x0A000000
+>>"%C%" echo SetPC 0x20037F00
+(for /f "tokens=2,3" %%A in ('findstr /b /c:"::W " "%~f0"') do @echo w4 0x%%A 0x%%B) >>"%C%"
+(for /f "tokens=2,3" %%A in ('findstr /b /c:"::W " "%~f0"') do @echo mem32 0x%%A 1) >>"%C%"
+>>"%C%" echo exit
+(for /f "tokens=2,3" %%A in ('findstr /b /c:"::W " "%~f0"') do @echo %%A = %%B) >"%OUT%\expected.txt"
+"%JLINK%" -device CORTEX-M4 -if SWD -speed 1000 -autoconnect 1 -CommandFile "%C%" > "%OUT%\load.txt" 2>&1
+(for /f "tokens=1,3" %%A in ('findstr /b /c:"2000" /c:"2002" /c:"2003" "%OUT%\load.txt"') do @echo %%A = %%B) >"%OUT%\readback.txt"
+fc "%OUT%\expected.txt" "%OUT%\readback.txt" >nul
+if errorlevel 1 (
+  echo The program did not copy correctly, so I did not start it.
+  goto end
+)
+
+rem ---- Step 3: start it ----
+echo Copied correctly. Starting it...
+set "TSEC="
+set "TDAY="
+for /f "tokens=1-7" %%A in ('powershell -NoProfile -Command "Get-Date -UFormat '%%H %%M %%S %%w %%d %%m %%y'"') do (
+  set /a "TSEC=(1%%A-100)*3600+(1%%B-100)*60+(1%%C-100)+1, TDAY=%%D*256+(1%%E-100)+(1%%F-100)*65536+(1%%G-100)*1048576"
+)
+if not defined TDAY (
+  echo Could not read the PC clock, so I did not start the program.
+  goto end
+)
+call :hex %TSEC% HSEC
+call :hex %TDAY% HDAY
+> "%OUT%\go.jlink" echo halt
+>>"%OUT%\go.jlink" echo w4 0x20037C00 0x%HSEC%
+>>"%OUT%\go.jlink" echo w4 0x20037C04 0x%HDAY%
+if "%MARK%"=="4D594F53" (
+  >>"%OUT%\go.jlink" echo w4 0x20037CA8 0x57415243
+  goto params
+)
+>>"%OUT%\go.jlink" echo w4 0x20037CA8 0x0
+>>"%OUT%\go.jlink" echo w4 0x20037C08 0x%V_2002B358%
+rem the watch's own Bluetooth address, for the pairing code
+for %%A in (20035004 20035008 2003500C) do if not defined V_%%A set "V_%%A=0"
+>>"%OUT%\go.jlink" echo w4 0x20037C80 0x%V_20035004%
+>>"%OUT%\go.jlink" echo w4 0x20037C84 0x%V_20035008%
+>>"%OUT%\go.jlink" echo w4 0x20037C88 0x%V_2003500C%
+:params
+>>"%OUT%\go.jlink" echo w4 0x20037C8C %SAVEKEY%
+>>"%OUT%\go.jlink" echo w4 0x20037CA0 %STOREKEY%
+>>"%OUT%\go.jlink" echo w4 0x20037CA4 0
+>>"%OUT%\go.jlink" echo w4 0x2003FFF0 0
+>>"%OUT%\go.jlink" echo w4 0x20037C10 0
+>>"%OUT%\go.jlink" echo SetPC 0x20028C00
+>>"%OUT%\go.jlink" echo g
+>>"%OUT%\go.jlink" echo sleep %WAIT%
+>>"%OUT%\go.jlink" echo halt
+>>"%OUT%\go.jlink" echo mem32 0x20037C10 C
+>>"%OUT%\go.jlink" echo mem32 0x20037C90 1
+>>"%OUT%\go.jlink" echo mem32 0x20037C98 2
+>>"%OUT%\go.jlink" echo mem32 0x20037CA4 2
+>>"%OUT%\go.jlink" echo g
+>>"%OUT%\go.jlink" echo exit
+"%JLINK%" -device CORTEX-M4 -if SWD -speed 1000 -autoconnect 1 -CommandFile "%OUT%\go.jlink" > "%OUT%\go.txt" 2>&1
+set "PICS="
+for /f "tokens=3-6" %%A in ('findstr /b /c:"20037C10 = " "%OUT%\go.txt"') do (
+  set "PICS=%%A"
+  set /a "DRAW=0x%%B, SEND=0x%%C, TOUCH=0x%%D"
+)
+if "%PICS%"=="00000000" set "PICS="
+if not defined PICS (
+  echo.
+  echo The program did not run. Switch the watch supply off and on, then try again.
+  goto end
+)
+set /a "PICS=0x%PICS%"
+echo Running: %PICS% pictures. Drawing %DRAW%, sending %SEND%, touch %TOUCH% microseconds.
+for /f "tokens=5,6" %%A in ('findstr /b /c:"20037C20 = " "%OUT%\go.txt"') do echo Battery measuring: raw %%A status %%B
+for /f "tokens=3-6" %%A in ('findstr /b /c:"20037C30 = " "%OUT%\go.txt"') do (
+  echo Parts: motion %%A battery %%B charger %%C pulse %%D original battery %V_2002B358%
+)
+for /f "tokens=3" %%A in ('findstr /b /c:"20037C90 = " "%OUT%\go.txt"') do (
+  if "%%A"=="00000002" echo Battery saving: works
+  if not "%%A"=="00000002" echo Battery saving: NOT working, code %%A. The watch still runs.
+)
+for /f "tokens=3,4" %%A in ('findstr /b /c:"20037C98 = " "%OUT%\go.txt"') do (
+  set "K=%%A"
+  if "%%A"=="00000003" echo Saving: works, save number %%B
+  if "%%A"=="00000001" echo Saving: old data loaded, new saves are off
+  if "%%A"=="00000002" echo Saving: off, nothing saved yet
+  if "!K:~6,1!"=="8" echo Saving: stopped itself, code %%A. The watch still runs.
+)
+if not "%STOREKEY%"=="0x0" for /f "tokens=3,4" %%A in ('findstr /b /c:"20037CA4 = " "%OUT%\go.txt"') do (
+  if "%%A"=="00000001" echo Copy in the watch: stored and checked, copy number %%B
+  if not "%%A"=="00000001" echo Copy in the watch: NOT stored, code %%A. The watch still runs.
+)
+echo.
+echo STARTED. Tap the clock for the app menu. Hold the clock to change the watch face.
+echo Hold the side button 2 seconds for Shut Down and Restart, 5 seconds to adjust the touch.
+echo To go back to the original firmware, switch the watch supply off and on.
+
+:end
+echo.
+echo Logs are in %OUT%
+pause
+exit /b
+
+:hex
+set "N=%1"
+set "H="
+set "D=0123456789ABCDEF"
+for /L %%K in (1,1,8) do (
+  set /a "Q=N & 15, N=N>>4"
+  for %%Q in (!Q!) do set "H=!D:~%%Q,1!!H!"
+)
+set "%2=%H%"
+exit /b
+

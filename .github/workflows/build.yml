@@ -1,5 +1,5 @@
 # Builds the firmware for every push and pull request.
-# A tag such as v31 also makes a release with the finished scripts.
+# A tag such as v1.0.0 also makes a release with the finished scripts.
 #
 # The tests in tests/run_all.sh and the installer need the original firmware from a private backup, so they
 # can only run on the owner's PC. Run them, and try the build on the watch, before you push a tag.

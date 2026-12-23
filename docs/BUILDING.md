@@ -21,7 +21,7 @@ Everything that is built goes to `build`. That folder can be deleted at any time
 4. Build the bootloader and installer too if `build` is empty (see below): the tests need them.
 5. Check: `sh tests/run_all.sh`. It takes about two minutes and must end with `All tests passed.` The details are in `build/test-logs`.
 6. On the Windows PC run the new .bat. Type TRY first, and UPDATE when it is good.
-7. Push a tag with the same number, such as `v32`. GitHub then builds it and makes the release (`.github/workflows/build.yml`).
+7. Push a tag with the same number, such as `v1.0.1`. GitHub then builds it and makes the release (`.github/workflows/build.yml`).
 
 GitHub cannot run the tests of step 5: they need your private backup. So always do steps 5 and 6 before the tag.
 

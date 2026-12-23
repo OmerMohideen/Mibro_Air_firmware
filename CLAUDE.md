@@ -5,9 +5,9 @@ Own watch system for the Mibro Air (XPAW001, HS6621AG, Cortex-M4F). Read `docs/H
 ## State
 
 - System v30 and starter v4 are installed and work: start, restart and shut down (23 December 2026). The owner keeps that script as `backup_PRIVATE/mibro_os_v30.bat`.
-- The source is v31: the same code as v30, split into separately compiled files. All tests pass and its pictures equal those of v30, but it has not been on the watch.
+- The source is 1.0.0 (called v31 before the first release): the same code as v30, split into separately compiled files. All tests pass; the owner has not yet reported a run on the watch.
 - File names have no version. The number is only in `firmware/src/version.h`.
-- GitHub (`.github/workflows/build.yml`) builds every push. A tag such as `v31` makes a release: only after the tests, TRY and UPDATE, and only when the owner asks.
+- GitHub (`.github/workflows/build.yml`) builds every push. A tag such as `v1.0.0` makes a release: only after the tests, TRY and UPDATE, and only when the owner asks.
 - The build needs `-flto`: without it the code is too big. The bootloader is called "starter" in the .bat texts.
 - The installer .bat files must stay byte for byte the same as in `prebuilt`, unless the bootloader or installer changes on purpose.
 

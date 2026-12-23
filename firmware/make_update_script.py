@@ -21,7 +21,7 @@ def words(base, data):
 
 
 def main():
-    version = "v" + re.search(r'VERSION "(\d+)"', (HERE / "src/version.h").read_text())[1]
+    version = "v" + re.search(r'VERSION "([\d.]+)"', (HERE / "src/version.h").read_text())[1]
     rows = [row for base, name in PARTS for row in words(base, (BUILD / name).read_bytes())]
     if max(address for address, _ in rows) >= END_OF_FAR:
         sys.exit("The system is too big.")

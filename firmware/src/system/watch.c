@@ -3,6 +3,7 @@
 
 #include "apps/calibration.h"
 #include "apps/dice.h"
+#include "apps/notices.h"
 #include "apps/settings.h"
 #include "common.h"
 #include "drivers/backlight.h"
@@ -20,12 +21,26 @@
 
 SMALL_CODE_BEGIN
 
-static int level_now = -1, button_was;
+static int level_now = -1, level_to, button_was;
 
+/* the light goes there in small steps */
 static void set_light(int p) {
-    if (p != level_now) {
+    level_to = p;
+    if (level_now < 0) {
         level_now = p;
         light(p);
+    }
+}
+
+int light_moves(void) {
+    return level_now != level_to;
+}
+
+static void light_step(void) {
+    int d = level_to - level_now;
+    if (d) {
+        level_now += d / 4 ? d / 4 : d > 0 ? 1 : -1;
+        light(level_now);
     }
 }
 
@@ -56,12 +71,31 @@ static int doze(void) {
     return 1;
 }
 
+/* two short taps close together, in time and place. One touch is not enough: a sleeve does that too */
+static int double_tap(int touching, int x, int y) {
+    static u32 down_at, up_at;
+    static int was, fx, fy;
+    int tap = 0;
+    if (touching && !was) {
+        tap = up_at && now - up_at < 500 && (x - fx) * (x - fx) + (y - fy) * (y - fy) < 70 * 70;
+        down_at = now;
+        up_at = 0;
+        fx = x;
+        fy = y;
+    } else if (!touching && was) {
+        up_at = now - down_at < 400 ? now : 0;
+    }
+    was = touching;
+    return tap;
+}
+
 /* returns 1 if there may be a new picture to send */
 int turn(u32 dt, int touching, int x, int y, int button) {
     /* woken by the wrist or an alarm: a finger or sleeve already on the glass does nothing */
     static int ignore;
     static u32 slept;
     int was_ = asleep;
+    light_step();
     services(dt);
     if (was_ && !asleep) {
         ignore = touching;
@@ -90,10 +124,10 @@ int turn(u32 dt, int touching, int x, int y, int button) {
         spent = was_cal;
         if (asleep) {
             press = 1;
-            spent = 1;
+            spent = 3; /* woke the watch: letting go does nothing, holding on still opens the power page */
         }
     }
-    if (button && !spent && now - down_at > 1500) {
+    if (button && (!spent || spent == 3) && now - down_at > 1500) {
         spent = 2;
         if (!alert && move == STILL) {
             armed = -1;
@@ -122,9 +156,10 @@ int turn(u32 dt, int touching, int x, int y, int button) {
     if (touching || button) {
         used = now;
     }
-    /* with always-on the glass is locked: only the button, the wrist or an alarm wakes it */
+    /* with always-on the glass is locked: a double tap, the button, the wrist or an alarm wakes it */
+    int tapped = double_tap(touching, x, y);
     if (asleep) {
-        if ((touching && !aod) || press) {
+        if ((touching && !aod) || press || tapped) {
             asleep = 0;
             ignore = touching;
             press = 0;
@@ -153,14 +188,24 @@ int turn(u32 dt, int touching, int x, int y, int button) {
         touching = 0;
     }
     if (move == STILL) {
+        static int from, was;
+        if (alert) {
+            was = alert;
+        }
         if (alert && page != ALERT) {
+            from = was_ ? CLOCK : page;
             hour = tod / 3600;
             minute = tod / 60 % 60;
             second = tod % 60;
             make_text();
             reveal(ALERT, 1, 119.5f, 119.5f);
         } else if (!alert && page == ALERT) {
-            go_home();
+            /* after a short message: back to what was on the screen */
+            if (was >= NOTICE && from != CLOCK && from < PICK) {
+                reveal(from, 1, 119.5f, 119.5f);
+            } else {
+                go_home();
+            }
         } else if (press && !alert) {
             if (home(page)) {
                 asleep = dark = 1;
@@ -223,10 +268,11 @@ void after_picture(void) {
         return;
     }
     int limit = lowp ? 10000 : SLEEP_S[sleep_i] * 1000;
-    set_light(limit && !aod && now - used > (u32)limit - 2500 ? 8
-              : page == TORCH                                 ? 100
-              : lowp                                          ? 14
-                                                              : bright * 22 + 12);
+    set_light(leave_to                                          ? 1
+              : limit && !aod && now - used > (u32)limit - 2500 ? 8
+              : page == TORCH                                   ? 100
+              : lowp                                            ? 14
+                                                                : bright * 22 + 12);
 }
 
 SMALL_CODE_END

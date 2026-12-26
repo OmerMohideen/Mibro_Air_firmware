@@ -26,7 +26,7 @@ const char DAYS[7][4] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
 int month = 1, year = 27;
 
-void next_day(void) {
+FAR void next_day(void) {
     int n = month == 2                                              ? 28 + (year % 4 == 0)
             : month == 4 || month == 6 || month == 9 || month == 11 ? 30
                                                                     : 31;

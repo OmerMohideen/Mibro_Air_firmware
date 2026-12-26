@@ -9,4 +9,8 @@ ignore = ["E731", "E741", "B007"]  # short names and small lambdas are fine in t
 
 [tool.ruff.lint.per-file-ignores]
 "tests/emulator.py" = ["F403", "F405"]  # the names of the emulator's registers and hooks
+"tests/test_restart.py" = ["F403", "F405"]
+"tests/test_direct_start.py" = ["F403", "F405"]
+"tests/test_bluetooth.py" = ["F403", "F405"]
 "tests/test_installer.py" = ["F403", "F405", "E402"]
+"tests/test_installer_upgrade.py" = ["E402"]

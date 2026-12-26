@@ -57,6 +57,8 @@ go("shut down", 4, {"leave_to": 1, "leave_at": 0})
 u, _ = go("restart", 4, {"leave_to": 2, "leave_at": 0, "tod": 3600 * 23 + 59 * 60 + 50})
 rec = bytes(u.mem_read(0x2003FFD0, 40))
 go("original", 4, {"leave_to": 3, "leave_at": 0})
+go("our restart has no effect", 4, {"leave_to": 2, "leave_at": 0}, deaf=True)
+emulator.W["deaf"] = False
 r = struct.unpack("<I", rec[12:16])[0]
 print("time record", struct.unpack("<6I", rec[:24]))
 z = struct.pack("<I", 0xFFFFFFFF)

@@ -13,8 +13,9 @@ extern u16 fb[57600];
 extern u16 *S;
 extern float Z;
 extern float ZY;
-extern short CL[240];
-extern short CR[240];
+/* first and last pixel that may be drawn in each row; nothing: 240 and 0 */
+extern u8 CL[240];
+extern u8 CR[240];
 extern int YA;
 extern int YB;
 

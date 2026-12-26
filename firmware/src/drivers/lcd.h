@@ -13,7 +13,10 @@ void lcd_wait(void);
 void lcd_window(u32 cmd, int a, int b);
 
 /* send what changed: strips of ten rows, only the changed columns */
-void lcd_picture(void);
+int lcd_picture(void); /* returns how many strips it sent */
+
+/* two strips of ten rows, 4800 bytes each. Free to use between lcd_wait() and lcd_picture() */
+extern u16 *const STRIP[2];
 
 void lcd_command(u32 c);
 

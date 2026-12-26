@@ -1,20 +1,26 @@
 /* Draws the pages and the transitions, but only the parts that changed. */
 #include "ui/render.h"
 
+#include "apps/alert.h"
 #include "apps/calculator.h"
 #include "apps/calibration.h"
 #include "apps/dice.h"
+#include "apps/heart.h"
 #include "apps/level.h"
 #include "apps/menu.h"
+#include "apps/notices.h"
 #include "apps/settings.h"
 #include "apps/stopwatch.h"
 #include "apps/torch.h"
 #include "apps/water.h"
 #include "common.h"
+#include "drivers/bluetooth.h"
+#include "drivers/lcd.h"
 #include "gfx/drawing.h"
 #include "system/clock.h"
 #include "system/heart_rate.h"
 #include "system/motion.h"
+#include "system/phone_link.h"
 #include "system/state.h"
 #include "ui/faces.h"
 #include "ui/navigation.h"
@@ -81,6 +87,8 @@ void area(int l, int r_) {
     }
 }
 
+SMALL_CODE_BEGIN
+
 /* allow a box as well */
 static void add_box(float x0, float y0, float x1, float y1) {
     int a = fl(x0), b = fl(x1) + 1, c = fl(y0), d = fl(y1) + 1;
@@ -130,11 +138,12 @@ static void still(void) {
     static int om, os, op;
     static u32 ok;
     float t = (view - opened[page]) * .001f;
-    int same = last == page, calm = t > 1 || (page != STEPS && page != WATER && t > .05f);
+    int same = last == page,
+        calm = t > 1 || (page != STEPS && page != WATER && page != BATTERY && page != SLEEP && t > .05f);
     last = page;
     u32 k = 0;
 #define K(v) k = (k ^ (u32)(v)) * 16777619u
-    area(240, -1);
+    area(240, 0);
     YA = 240;
     YB = -1;
     K(minute);
@@ -145,21 +154,29 @@ static void still(void) {
     switch (page) {
     case CLOCK:
         K(face);
+        K(face < 2 && t < .8f ? view : 0); /* the rings fill */
         if (!SWEEP(face)) {
             goto facts;
         }
         {
             float m = (minute + second / 60.f) / 60, h = (hour % 12 + m) / 12, q = (second + ms) / 60;
-            K(steps * 60 / goal);
-            K(active);
-            K(water);
+            /* only what this face shows: a new picture at every step would make the hand stutter */
+            if (face < 4) {
+                K(steps * 250 / goal);
+                K(active);
+                K(water);
+            }
+            if (face == 3) {
+                K(steps < 1000 ? steps : steps / 100);
+            }
             if (face) {
-                K(steps);
                 K(percent);
                 K(goal);
                 K(wgoal);
             }
-            same = same && minute == om && calm && (!face || k == ok);
+            static int charge;
+            same = same && minute == om && calm && (!face || k == ok) && charge == usb * 128 + percent;
+            charge = usb * 128 + percent;
             if (same) {
                 {
                     float e = face ? 112 : 102, w = face == 4 ? 6 : face ? 3.5f : 2.5f;
@@ -167,6 +184,9 @@ static void still(void) {
                     add_hand(q, -26, e, w);
                 }
                 add_box(112, 112, 127, 127);
+                if (usb) {
+                    add_box(110, 221, 129, 239);
+                }
                 if (!face && k != ok) {
                     add_box(98, 53, 141, 95);
                 }
@@ -188,6 +208,7 @@ static void still(void) {
         }
     case MENU:
         K(percent);
+        K((int)(squeeze * 40));
         same = same && k == ok && mx == ox && my == oy && pressed == op;
         ox = mx;
         oy = my;
@@ -211,6 +232,7 @@ static void still(void) {
         ok = k;
         if (same && sw_on) {
             add_box(165, 86, 225, 116);
+            add_box(92, 168, 147, 223);
         } else if (same) {
             return;
         }
@@ -273,6 +295,10 @@ static void still(void) {
         K((timer_ms + 999) / 1000);
         K(timer_ms == (u32)timer_s * 1000);
         K(timer_s);
+        if (same && k == ok && calm && timer_on) {
+            add_box(92, 168, 147, 223); /* only the ring moves */
+            break;
+        }
         goto whole;
     case ALARM:
         K(al_on);
@@ -340,9 +366,22 @@ static void still(void) {
         K(sl_deep);
         goto whole;
     case PHONE:
+        K(bt_state);
+        K(bt_why);
+        K(phone_count);
+        K(phone_rings);
+        K(bt_visits + bt_end + bt_pairs);
+        goto whole;
+    case NOTES:
+        K(notice_count);
+        K(notice_shown);
+        K(notice_state());
+        goto whole;
     case SYSTEM:
         goto whole;
     case PANEL:
+        K(pressed);
+        K((int)(squeeze * 40));
         K(vib_on);
         K(dnd);
         K(lowp);
@@ -365,6 +404,11 @@ static void still(void) {
         K(cal_bad);
         goto whole;
     case HEART:
+        K((int)(heart_roll * 240));
+        if (heart_roll > 0) {
+            K(past[0]);
+            goto whole;
+        }
         K(bpm);
         K(bpm_good > 1);
         K(heart);
@@ -393,7 +437,11 @@ static void still(void) {
     }
     whole:
         if (same && k == ok && calm) {
-            return;
+            if (page != CLOCK || !usb) {
+                return;
+            }
+            add_box(110, 221, 129, 239); /* only the lightning beats */
+            break;
         }
         ok = k;
         same = 0;
@@ -413,9 +461,14 @@ static void still(void) {
         break;
     }
     case ALERT: {
+        if (!alert) {
+            return; /* already on its way out */
+        }
         float a = (view - alert_at) * .001f;
         K(alert);
+        K(percent);
         K(timer_s);
+        K(notice_count);
         same = same && k == ok;
         ok = k;
         if (same) {
@@ -423,7 +476,7 @@ static void still(void) {
                 add_box(44, 121, 192, 167);
             } else if (alert == 1) {
                 add_box(77, 55, 162, 141);
-            } else if (a > 1.8f) {
+            } else if (a > 1.8f && alert != CHARGING) {
                 return;
             } else {
                 same = 0;
@@ -449,12 +502,13 @@ draw_:
     }
 }
 
-#define EDGES 1200
+SMALL_CODE_END
 
-/* old pixels under the circle's edge: place, colour, share */
-static u16 EDGE[EDGES * 2];
+#define EDGES 768 /* a circle on this screen touches at most 766 pixels */
 
-static u8 SHARE[EDGES];
+/* old pixels under the circle's edge: place, colour, share. They borrow the screen's strips */
+#define EDGE  STRIP[0]
+#define SHARE ((u8 *)STRIP[1])
 
 void render(void) {
     /* what the last picture showed */
@@ -545,7 +599,7 @@ void render(void) {
     float ax = grow ? x : X, ay = grow ? y0 : Y, ar = (grow ? q : R) + .5f, bx = grow ? X : x,
           by = grow ? Y : y0, br = (grow ? R : q) - .5f;
     int edges = 0;
-    static short BL[240], BR[240];
+    u8 BL[240], BR[240]; /* nothing in a row: 240 and 0 */
     int ya = 240, yb = -1;
     for (int y = 0; y < 240; y++) {
         int l = 240, h = -1, bl = 0, bh = -1;
@@ -572,14 +626,14 @@ void render(void) {
                 bh = 239;
             }
         }
-        if (bl > bh) {
+        if (bl > bh || h < 0) {
             CL[y] = l;
-            CR[y] = h;
+            CR[y] = h < 0 ? 0 : h;
             BL[y] = 240;
-            BR[y] = -1;
+            BR[y] = 0;
         } else {
-            CL[y] = l;
-            CR[y] = bl - 1;
+            CL[y] = bl ? l : 240;
+            CR[y] = bl ? bl - 1 : 0;
             BL[y] = bh + 1;
             BR[y] = h;
         }

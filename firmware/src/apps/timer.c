@@ -31,7 +31,7 @@ void draw_timer(void) {
         dot(179, 184, 19, DARK);
         text(&F18, 179, 190, MID, "+1", WHITE);
     }
-    main_button(timer_on, fresh ? 0 : part(s, timer_s), YELLOW, C(70, 52, 14));
+    main_button(timer_on, fresh ? 0 : part(timer_ms, timer_s * 1000), YELLOW, C(70, 52, 14));
 }
 
 SMALL_CODE_END

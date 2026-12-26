@@ -166,7 +166,7 @@ class Pulse:
         s.t = W["t"] if r == 0x31 and v == 0x12 else s.t
 
     def next(s, r):
-        return r + 1 if r != 0x20 else 0x21
+        return r  # not proven for the real chip: the original asks for one register at a time
 
     def read(s, r):
         if r == 0:
@@ -399,7 +399,7 @@ def run(script, frames_max, shots, separate):
             st["off"] = round(cyc[0] / 128e6, 2)
             u.emu_stop()
             raise Exception("switched off")
-        if a == 0xE000ED0C:
+        if a == 0xE000ED0C and not W.get("deaf"):  # deaf: a restart request without effect
             st["restart"] = hex(v)
             u.emu_stop()
             raise Exception("restart")
@@ -518,18 +518,41 @@ def run(script, frames_max, shots, separate):
         uc.mem_write(0x2003DE80, b"\x5a" * 0x80)
         uc.mem_write(0x2003FFF0, struct.pack("<I", W.get("tries", 0x12345678)))
         uc.mem_write(0x2003DF00, L)
-        off = 0x3DF10 - (0x23494 + 4)
+        off = 0x3DF10 - (0x23490 + 4)
         bl = struct.pack("<HH", 0xF000 | off >> 12 & 0x3FF, 0xF800 | off >> 1 & 0x7FF)
-        uc.mem_write(0x23494, bl)
-        uc.mem_write(0x20023494, bl)
-        uc.mem_write(0x257DC, b"\x70\x47")
-        uc.mem_write(0x200257DC, b"\x70\x47")
+        # the original's routines that set up the parts only return here; test_direct_start.py runs the real ones
+        for at in (
+            0x7AF4,
+            0x5C00,
+            0x41C4,
+            0xB034,
+            0x1620,
+            0x14D04,
+            0xA5F8,
+            0x15044,
+            0x7B50,
+            0x14E60,
+            0x1896C,
+            0x257DC,
+        ):
+            uc.mem_write(at, b"\x70\x47")
+            uc.mem_write(0x20000000 + at, b"\x70\x47")
+        # 5C00 also sets the reading speed of the picture chip
+        speed = struct.pack(
+            "<6H3I", 0x4802, 0x4903, 0x6001, 0x4903, 0x6041, 0x4770, 0x51000028, 0x4402, 0xA0A0A00
+        )
+        uc.mem_write(0x5C00, speed)
+        uc.mem_write(0x20005C00, speed)
+        for at in (0x1B9F8, 0x2001B9F8):
+            uc.mem_write(at, b"\x00\x20\x70\x47")
+        uc.mem_write(0x23490, bl)
+        uc.mem_write(0x20023490, bl)
         uc.mem_write(0x2002B08C, b"\1")
         uc.mem_write(0x2002BD0C, b"\0\0\0\0\1\0\0\0")
         uc.mem_write(0x2002B358, struct.pack("<I", 3722))
         uc.mem_write(0x20035004, struct.pack("<III", 0x66000000, 0x22334455, 0x11))
         uc.reg_write(UC_ARM_REG_SP, 0x20038AF0)
-        pc = 0x23495
+        pc = 0x23491
         W["uc"] = uc
         lim = [0]
 

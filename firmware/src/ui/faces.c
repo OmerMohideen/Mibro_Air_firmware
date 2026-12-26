@@ -389,7 +389,7 @@ void draw_face(int f) {
     }
 }
 
-COLD void draw_pick(int f) {
+FAR void draw_pick(int f) {
     float z = zoom * zoom * (3 - 2 * zoom);
     Z = 1 - .34f * z;
     ZY = -15 * z;

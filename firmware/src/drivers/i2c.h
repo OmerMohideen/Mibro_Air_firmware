@@ -23,7 +23,7 @@ void bus_stop(void);
 /* returns 1 if the chip answered */
 int bus_write(u32 b);
 
-/* sensors: read n bytes */
+/* sensors: read n registers in a row */
 int bus_get(int chip, int reg, u8 *to, int n);
 
 int bus_put(int chip, int reg, int v);

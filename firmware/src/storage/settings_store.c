@@ -4,10 +4,13 @@
 
 #include "apps/calibration.h"
 #include "common.h"
+#include "drivers/bluetooth.h"
 #include "drivers/flash.h"
 #include "drivers/memory_map.h"
 #include "drivers/timing.h"
 #include "system/clock.h"
+#include "system/heart_rate.h"
+#include "system/phone_link.h"
 #include "system/state.h"
 #include "ui/faces.h"
 #include "ui/navigation.h"
@@ -19,8 +22,25 @@ SMALL_CODE_BEGIN
 int *const KEEP[] = {&bright, &sleep_i, &raise_on, &vib_on, &goal, &wgoal, &strength, &h24, &lowp, &aod,
                      &move_on, &dnd, &face, &al_on, &al_h, &al_m, &timer_s, &sp_kind, (int *)&tA, (int *)&tB,
                      (int *)&tC, (int *)&tD, (int *)&tX, (int *)&tY,
-                     /* the last four count only for the same day */
-                     &sl_light, &sl_deep, &steps, &active, &water, &steps_hour};
+                     /* these four count only for the same day */
+                     &sl_light, &sl_deep, &steps, &active, &water, &steps_hour,
+                     /* the pulse history; new values go at the end, so older saves stay readable */
+                     &past[0], &past[1], &past[2], &past[3], &past[4], &past[5], &past[6], &past[7], &past[8],
+                     &past[9], &past[10], &past[11], &past[12], &past[13], &past[14], &past[15],
+                     /* the key of the paired phone: KEY_FROM, seven values */
+                     &bt_bond[0], &bt_bond[1], &bt_bond[2], &bt_bond[3], &bt_bond[4], &bt_bond[5],
+                     &bt_bond[6],
+                     /* the alarms of the app */
+                     &phone_alarm[0], &phone_alarm[1], &phone_alarm[2], &phone_alarm[3], &phone_alarm[4]};
+
+#define KEY_FROM 46
+
+/* where a value is in the page: from 8 on, and the last three in what was left in front */
+#define PLACE(i) ((i) < 55 ? 8 + (i) : (i) - 50)
+
+/* the four values of one day */
+#define DAY_FROM 26
+#define DAY_TO   29
 
 static u32 keep_no, keep_sum;
 
@@ -109,7 +129,7 @@ FAR void keep_save(void) {
     page_[3] = tod;
     page_[4] = KEEPS;
     for (int i = 0; i < KEEPS; i++) {
-        page_[8 + i] = v[i];
+        page_[PLACE(i)] = v[i];
     }
     page_[63] = keep_check(page_, 63);
     u32 want = page_[63];
@@ -137,6 +157,13 @@ int lost; /* started without the PC: the time of the last save is used until it 
 
 FAR void keep_load(void) {
     KEEP_LOG[0] = KEEP_LOG[1] = 0;
+    /* a key from before a new TRY is newer than the saved one */
+    int newer = bt_bond[7] == BOND_MARK;
+    if (!newer) {
+        for (int i = 0; i < 7; i++) {
+            bt_bond[i] = 0;
+        }
+    }
     if (REG(0x40001010) & 1) {
         KEEP_LOG[0] = 0x86;
         return;
@@ -191,8 +218,8 @@ FAR void keep_load(void) {
     }
     int same_day = page_[2] == keep_today();
     for (int i = 0; i < KEEPS && i < (int)page_[4]; i++) {
-        if (i < KEEPS - 4 || same_day) {
-            *KEEP[i] = page_[8 + i];
+        if ((i < DAY_FROM || i > DAY_TO || same_day) && !(newer && i >= KEY_FROM && i < KEY_FROM + 7)) {
+            *KEEP[i] = page_[PLACE(i)];
         }
     }
     if (face < 0 || face >= FACES) {

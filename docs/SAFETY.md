@@ -17,7 +17,7 @@ These rules are why the watch can always be brought back.
 ## If something goes wrong
 
 - **My system crashes when starting:** after three failed starts the original stays on. Then run UPDATE with a good version.
-- **I want the original once:** hold the side button for 2 seconds and choose Original, or hold it for 6 seconds while the original screen shows during a start.
+- **I want the original once:** hold the side button for 2 seconds and choose Original, or hold it for 6 seconds at power on.
 - **I want the original for good:** `mibro_go_back_to_original.bat`.
 - **The screen freezes completely:** switch the power off and on.
 - **The original stays and I do not know why:** `mibro_status.bat` shows the reason.

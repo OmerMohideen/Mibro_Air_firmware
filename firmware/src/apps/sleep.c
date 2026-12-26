@@ -31,7 +31,7 @@ COLD void draw_sleep(void) {
     text(&F14, 120, 130, MID, !motion_ok ? "Sensor not found" : t ? "Last night" : "Wear it to bed", GREY);
     rrect(38, 144, 164, 18, 9, C(58, 38, 84));
     if (t) {
-        float w = 164.f * sl_deep / t;
+        float w = 164 * grown() * sl_deep / t;
         if (w >= 18) {
             rrect(38, 144, w, 18, 9, PURPLE);
         }

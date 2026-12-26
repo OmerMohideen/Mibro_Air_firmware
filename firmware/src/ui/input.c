@@ -3,8 +3,10 @@
 
 #include "apps/calculator.h"
 #include "apps/dice.h"
+#include "apps/heart.h"
 #include "apps/level.h"
 #include "apps/menu.h"
+#include "apps/notices.h"
 #include "apps/phone.h"
 #include "apps/quick_panel.h"
 #include "apps/settings.h"
@@ -12,10 +14,12 @@
 #include "apps/torch.h"
 #include "apps/water.h"
 #include "common.h"
+#include "drivers/bluetooth.h"
 #include "drivers/motor.h"
 #include "gfx/drawing.h"
 #include "system/clock.h"
 #include "system/motion.h"
+#include "system/phone_link.h"
 #include "system/state.h"
 #include "ui/faces.h"
 #include "ui/navigation.h"
@@ -68,6 +72,11 @@ static void tap(int x, int y) {
         }
         break;
     }
+    case NOTES:
+        if (!notice_kept() && bt_state == BT_OFF) {
+            reveal(PHONE, 1, 119.5f, 119.5f);
+        }
+        break;
     case WATER:
         if (y > 150) {
             int was = water;
@@ -191,8 +200,18 @@ static void tap(int x, int y) {
         roll();
         break;
     case PHONE:
-        if (qr_ok) {
+        if (y > 180 && bt_state != BT_VISIBLE) {
             reveal(SYSTEM, 1, 119.5f, 207);
+        } else if (y > 140 && bt_state == BT_CONNECTED) {
+            phone_ring(!phone_rings);
+            buzz(60);
+        } else if (y > 70) {
+            if (bt_state == BT_OFF || bt_state == BT_FAILED) {
+                bt_start();
+            } else {
+                bt_stop();
+            }
+            buzz(60);
         }
         break;
     case SYSTEM:
@@ -231,15 +250,7 @@ static void tap(int x, int y) {
         }
         break;
     case PANEL: {
-        int k = -1;
-        for (int i = 0; i < 7; i++) {
-            if (in(x, y, KNOB[i][0], KNOB[i][1], 29)) {
-                k = i;
-            }
-        }
-        if (k < 0) {
-            break;
-        }
+        int k = knob_at(x, y);
         float a = KNOB[k][0], b = KNOB[k][1];
         if (k == 0) {
             vib_on = !vib_on;
@@ -288,7 +299,7 @@ static void tap(int x, int y) {
 /* the last eight finger positions */
 static u32 pt[8];
 
-static short px_[8], py_[8];
+UNCLEARED static short px_[8], py_[8];
 
 static int pn;
 
@@ -328,6 +339,11 @@ static void flick(float *u, float *v) {
     *v = (py_[a] - py_[b]) / t;
 }
 
+/* the button to light up under the finger, or -1 */
+static int under(float x, float y) {
+    return page == MENU ? nearest(x, y) : page == PANEL ? knob_at(x, y) : -1;
+}
+
 /* once per picture */
 void step(u32 dt, int touching, int x, int y) {
     /* where the finger started */
@@ -338,6 +354,13 @@ void step(u32 dt, int touching, int x, int y) {
     float s = dt * .001f;
     if (s > .1f) {
         s = .1f;
+    }
+    if (pressed >= 0) {
+        squeezed = pressed;
+    }
+    squeeze += ((pressed >= 0) - squeeze) * minf(1, s * 20);
+    if (move != STILL || (pressed < 0 && squeeze < .02f)) {
+        squeeze = 0;
     }
     water_shown += (water - water_shown) * minf(1, s * 6);
 
@@ -353,19 +376,25 @@ void step(u32 dt, int touching, int x, int y) {
         fx = x;
         fy = y;
         fn = 1;
-        if (page == MENU && move == STILL) {
-            pressed = nearest(x, y);
+        if (move == STILL) {
+            pressed = under(x, y);
         }
     } else if (touching) {
         int dx = x - sx, dy = y - sy, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
         /* lists prefer up and down */
         trace(x, y);
-        int list = set_id(page) >= 0, far = page == MENU ? 17 : 12;
+        int list = set_id(page) >= 0, had = drag, far = page == MENU ? 17 : page == PANEL ? 20 : 12;
         if (!drag && (list ? ay > 9 || (ax > 16 && ax > ay * 2) : ax > far || ay > far)) {
             drag = ax > (list ? ay * 2 : ay) ? 1 : 2;
             pressed = -1;
             if (drag == 1 && move == STILL && page != MENU) {
                 if (home(page)) {
+                    if (dx > 0) {
+                        notice_shown = 0;
+                        other = NOTES;
+                        move = SLIDE;
+                        pos = 0;
+                    }
                 } else if (page >= PICK) {
                     int n = page - PICK + (dx < 0 ? 1 : -1);
                     if (zoom >= 1 && n >= 0 && n < FACES) {
@@ -395,6 +424,9 @@ void step(u32 dt, int touching, int x, int y) {
             mx += x - lx;
             my += y - ly;
         }
+        if (page == HEART && move == STILL && drag == 2) {
+            heart_drag(dy, !had);
+        }
         /* hold the clock: choose a face */
         if (!drag && !held && move == STILL && page == CLOCK && now - t0 > 550) {
             held = 1;
@@ -421,8 +453,8 @@ void step(u32 dt, int touching, int x, int y) {
             fn++;
             fx += (x - fx) / fn;
             fy += (y - fy) / fn;
-            if (page == MENU && move == STILL) {
-                pressed = nearest(fx, fy);
+            if (move == STILL) {
+                pressed = under(fx, fy);
             }
         }
         if (set_id(page) >= 0 && move == STILL) {
@@ -439,20 +471,31 @@ void step(u32 dt, int touching, int x, int y) {
         int dy = ly - sy;
         flick(&vx, &vy);
         if (page == MENU && drag) {
+            vx = vx > 1500 ? 1500 : vx < -1500 ? -1500 : vx;
+            vy = vy > 1500 ? 1500 : vy < -1500 ? -1500 : vy;
             settle();
         }
         if (set_id(page) >= 0 && drag == 2) {
             aim_roll(-vy);
         }
+        float flung = vx;
+        if (page != MENU || !drag) {
+            vx = vy = 0; /* only the menu keeps moving */
+        }
         if (!drag && !held && move == STILL && now - t0 < 900) {
             tap((int)(fx + .5f), (int)(fy + .5f));
+        } else if (drag == 2 && move == STILL && page == HEART && heart_drop(dy)) {
         } else if (move == SLIDE) {
-            goal_ = pos > 55 ? 240 : pos < -55 ? -240 : 0;
+            /* where it would glide to: a short flick is enough, and a flick back cancels */
+            float to = pos + flung * .12f;
+            goal_ = pos > 0 && to > 55 ? 240 : pos < 0 && to < -55 ? -240 : 0;
         } else if (drag == 2 && move == STILL && page != MENU && set_id(page) < 0 && (dy < -35 || dy > 35)) {
             /* up: open the menu */
             float a, b;
-            if (home(page) && dy < 0) {
-                mx = my = vx = vy = 0;
+            if (page == NOTES && (dy < 0 || notice_shown)) {
+                notice_shown += dy > 0 ? -1 : notice_shown < notice_kept() - 1;
+            } else if (home(page) && dy < 0) {
+                mx = my = tx_ = ty_ = vx = vy = 0;
                 icon_xy(page, &a, &b);
                 reveal(MENU, 0, a, b);
             } else if (home(page)) {
@@ -472,6 +515,9 @@ void step(u32 dt, int touching, int x, int y) {
     if (set_id(page) >= 0 && !finger && move == STILL) {
         set_roll(0, 0, s);
     }
+    if (page == HEART && !finger) {
+        heart_glide(s);
+    }
     if (page >= PICK && zoom_dir && move == STILL) {
         zoom += zoom_dir * s * 4.5f;
         if (zoom >= 1) {
@@ -488,15 +534,21 @@ void step(u32 dt, int touching, int x, int y) {
     }
     /* glide to rest */
     if (page == MENU && !finger) {
-        float l = minf(1, s * 11), a = tx_ - mx, b = ty_ - my;
-        if (a * a + b * b < .3f) {
+        /* a spring: keeps the speed of the finger, and swings a little past the icon. Small steps keep it
+         * steady when a picture took long */
+        for (int k = dt > 100 ? 100 : (int)dt; k > 0; k -= 8) {
+            float h = minf(k, 8) * .001f;
+            vx += ((tx_ - mx) * 260 - vx * 24) * h;
+            vy += ((ty_ - my) * 260 - vy * 24) * h;
+            mx += vx * h;
+            my += vy * h;
+        }
+        float a = tx_ - mx, b = ty_ - my;
+        if (a * a + b * b < .3f && vx * vx + vy * vy < 200) {
             mx = tx_;
             my = ty_;
-        } else {
-            mx += a * l;
-            my += b * l;
+            vx = vy = 0;
         }
-        vx = vy = 0;
     }
     if (move == SLIDE && !finger) {
         float d = goal_ - pos, q = d * minf(1, s * 14);

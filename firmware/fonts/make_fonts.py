@@ -51,9 +51,9 @@ def font(name, weight, size, chars):
 def main():
     fonts = [
         font("F64", 500, 64, "0123456789:."),
-        font("F28", 500, 28, "0123456789%LBPMR.s :-+kmdegxapTiu"),
+        font("F28", 500, 28, "0123456789%LBPM.-mdegap"),
         font("F18", 500, 18, "0123456789:/+-.%= " + LETTERS),
-        font("F14", 500, 14, "0123456789:/+-.% " + LETTERS),
+        font("F14", 500, 14, "0123456789:/+-.% " + LETTERS + ",'!?()&\"@$"),
     ]
     text = HEAD + "".join(source for source, _ in fonts)
     (HERE.parent / "src/gfx/fonts.c").write_text(text, encoding="ascii", newline="\n")

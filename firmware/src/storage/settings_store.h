@@ -5,7 +5,7 @@
 #include "common.h"
 
 #define SF0 0x51000000u
-extern int *const KEEP[30];
+extern int *const KEEP[58];
 
 u32 keep_today(void);
 

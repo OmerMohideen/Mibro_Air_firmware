@@ -9,6 +9,9 @@
 #include "system/clock.h"
 #include "system/heart_rate.h"
 #include "system/state.h"
+#include "ui/faces.h"
+#include "ui/navigation.h"
+#include "ui/pages.h"
 
 SMALL_CODE_BEGIN
 
@@ -16,14 +19,20 @@ float part(int v, int of) {
     return v <= 0 ? 0 : v >= of ? 1 : (float)v / of;
 }
 
+float grown(void) {
+    float e = 1 - clamp01(T * 1.4f);
+    return 1 - e * e * e;
+}
+
 /* steps, active minutes, water: all real */
 void rings(float x, float y, float r, float hw) {
     static const u32 on[3] = {PINK, LIME, SKY}, off[3] = {C(60, 14, 24), C(46, 56, 12), C(12, 44, 60)};
     float v[3] = {part(steps, goal), part(active, 30), part(water, wgoal)};
+    float g = page == CLOCK && face < 2 && !asleep ? grown() : 1;
     for (int i = 0; i < 3; i++) {
         float q = r - i * (hw * 2 + 1.2f);
         arc(x, y, q, hw, 0, 1, off[i]);
-        arc(x, y, q, hw, 0, v[i], on[i]);
+        arc(x, y, q, hw, 0, v[i] * g, on[i]);
     }
 }
 
@@ -61,7 +70,7 @@ void main_button(int on, float part_, u32 c, u32 dark) {
     play_icon(119.5f, 196, on, WHITE);
 }
 
-void reset_button(float x, float y) {
+COLD void reset_button(float x, float y) {
     dot(x, y, 19, DARK);
     arc(x, y, 7.5f, 1.4f, .12f, .88f, WHITE);
     tri(x - 9.5f, y - 8.5f, x - 1.5f, y - 9.5f, x - 5.5f, y - 2.5f, WHITE);
@@ -107,6 +116,23 @@ COLD void two_buttons(u32 c) {
 COLD void chevron(float x, float y, int d, u32 c) {
     line(x - 4 * d, y - 8, x + 4 * d, y, 2, c, 1);
     line(x + 4 * d, y, x - 4 * d, y + 8, 2, c, 1);
+}
+
+COLD void bolt(float x, float y, float k, u32 c) {
+    static const signed char P[4][6] = {
+        {3, -16, -10, 3, 1, 3}, {-3, 16, 10, -3, -1, -3}, {1, -3, -1, 3, 3, 3}, {-1, -3, 2, -3, 1, 3}};
+    for (int i = 0; i < 4; i++) {
+        const signed char *p = P[i];
+        tri(x + p[0] * k, y + p[1] * k, x + p[2] * k, y + p[3] * k, x + p[4] * k, y + p[5] * k, c);
+    }
+}
+
+COLD void charge_sign(void) {
+    arc(119.5f, 119.5f, 118, 1.5f, 0, 1, C(20, 60, 30));
+    arc(119.5f, 119.5f, 118, 1.5f, 0, percent / 100.f, LIME);
+    dot(119.5f, 231, 9, 0);
+    /* it beats; always-on shows one picture a second, so there it stays still */
+    bolt(119.5f, 230, asleep ? .45f : .45f + .1f * sint(view % 1400 / 1400.f), LIME);
 }
 
 COLD void facts3(int avg) {

@@ -17,11 +17,11 @@ Everything that is built goes to `build`. That folder can be deleted at any time
 
 1. Change the part you need in `firmware/src`, see the table below. The colours are in `gfx/colours.h`.
 2. Look at a screen on the PC: `python3 tests/preview.py 0 face=3`, then open `build/preview.png`.
-3. Raise the number in `version.h` and build: `sh firmware/build.sh`. This makes `build/mibro_os.bat`.
+3. Build (`version.h` has the number of the next release: raise it once after each release): `sh firmware/build.sh`. This makes `build/mibro_os.bat`.
 4. Build the bootloader and installer too if `build` is empty (see below): the tests need them.
 5. Check: `sh tests/run_all.sh`. It takes about two minutes and must end with `All tests passed.` The details are in `build/test-logs`.
 6. On the Windows PC run the new .bat. Type TRY first, and UPDATE when it is good.
-7. Push a tag with the same number, such as `v1.0.1`. GitHub then builds it and makes the release (`.github/workflows/build.yml`).
+7. Push a tag with the same number, such as `v1.1.0`. GitHub then builds it and makes the release (`.github/workflows/build.yml`).
 
 GitHub cannot run the tests of step 5: they need your private backup. So always do steps 5 and 6 before the tag.
 
@@ -57,9 +57,9 @@ The installer needs `backup_PRIVATE/flash_a.bin`. It builds the start copy from 
 
 | Part | Address in RAM | Room | Used |
 |---|---|---|---|
-| Fixed data and variables | 0x20000400 to 0x20028BFF | 165,888 bytes | 38,524 bytes of data, plus variables |
-| Code | 0x20028C00 to 0x200355FF | 51,712 bytes | 51,060 bytes |
-| Extra code ("FAR") | 0x20038B00 to 0x2003DCFF | 20,992 bytes | 4,044 bytes |
+| Fixed data and variables | 0x20000400 to 0x20028BFF | 165,888 bytes | 39,756 bytes of data and 125,344 bytes of variables |
+| Code | 0x20028C00 to 0x200355FF | 51,712 bytes | 51,468 bytes |
+| Extra code ("FAR") | 0x20038B00 to 0x2003DCFF | 20,992 bytes | 12,076 bytes; Bluetooth's 8,960 bytes follow, up to 0x2003DEFF |
 
 The code part is nearly full. Put `FAR` in front of functions that do not need to be fast; they then go in the third part.
 

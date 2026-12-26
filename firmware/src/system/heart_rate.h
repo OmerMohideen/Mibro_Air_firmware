@@ -4,7 +4,7 @@
 #include "common.h"
 
 extern int hn;
-extern float hx[256];
+extern short hx[256]; /* times 8 */
 
 typedef enum { H_OFF, H_WAIT, H_TUNE, H_RUN, H_FAIL } HeartState;
 
@@ -18,6 +18,11 @@ extern int h_level;
 extern int bpm;
 extern int bpm_good;
 extern float h_rate;
+
+#define PAST 16
+
+/* the last readings, newest first: rate, minute of the day << 8, day << 19, month << 24 */
+extern int past[PAST];
 
 void heart_on(void);
 

@@ -12,7 +12,7 @@ u16 *S = fb; /* where pixel 0,0 goes (moves sideways during a slide) */
 float Z = 1, ZY;
 
 /* the part we may draw in: first and last pixel of each row */
-short CL[240], CR[240];
+u8 CL[240], CR[240];
 
 int YA = 0, YB = 239;
 
@@ -318,7 +318,7 @@ void arc(float cx, float cy, float r, float hw, float a0, float a1, u32 c) {
         /* s0..s1 and s2..s3: solid pieces left and right (whole rings only) */
         float A0 = sx * py, B0 = -py * ex;
         int s0 = 999, s1 = 0, s2 = 999, s3 = 0;
-        if (full && hi_ > p2) {
+        if (hi_ > p2) {
             float q = sqrt_(hi_ - p2), w = li > p2 ? sqrt_(li - p2) : 0;
             s0 = fl(cx - q) + 1;
             s3 = fl(cx + q);
@@ -347,13 +347,31 @@ void arc(float cx, float cy, float r, float hw, float a0, float a1, u32 c) {
                 s2 = 999;
             }
         }
+        /* which side of the two ends of the arc */
+#define SIDE_A(x) (A0 >= sy * ((x) - cx))
+#define SIDE_B(x) (((x) - cx) * ey + B0 >= 0)
         for (int x = xl; x <= xr; x++) {
-            if (x == s0) {
+            int e = full ? x : x >= s0 && x <= s1 ? s1 : x >= s2 && x <= s3 ? s3 : x;
+            if (e > x + 3) {
+                /* a solid piece that no end of the arc crosses is drawn or skipped at once */
+                int a = SIDE_A(x), b = SIDE_B(x);
+                if (e > x + 15 && (a != SIDE_A(e) || b != SIDE_B(e))) {
+                    e = x + 15;
+                }
+                if (a == SIDE_A(e) && b == SIDE_B(e)) {
+                    if (sw <= .5f ? a && b : a || b) {
+                        flood(R_ + x, R_ + e, v1);
+                    }
+                    x = e;
+                    continue;
+                }
+            }
+            if (full && x == s0) {
                 flood(R_ + x, R_ + s1, v1);
                 x = s1;
                 continue;
             }
-            if (x == s2) {
+            if (full && x == s2) {
                 flood(R_ + x, R_ + s3, v1);
                 x = s3;
                 continue;
@@ -368,7 +386,7 @@ void arc(float cx, float cy, float r, float hw, float a0, float a1, u32 c) {
                 continue;
             }
             if (!full) {
-                int A = A0 >= sy * px, B = px * ey + B0 >= 0;
+                int A = SIDE_A(x), B = SIDE_B(x);
                 if (sw <= .5f ? !(A && B) : !(A || B)) {
                     continue;
                 }

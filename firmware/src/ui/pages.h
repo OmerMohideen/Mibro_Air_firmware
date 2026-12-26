@@ -5,7 +5,7 @@
 
 enum {
     CLOCK,
-    DIGITAL,
+    NOTES,
     HEART,
     WATER,
     BATTERY,

@@ -12,11 +12,12 @@ start() { # name, script, arguments...
   { python3 "$@" > "$LOGS/$name.txt" 2>&1 && echo "passed  $name" || { echo "FAILED  $name"; echo "$name" >> "$LOGS/failed.txt"; }; } &
 }
 
-for t in self_start button_and_restart damaged_copy store_power_cut power_menu saving installer; do
+for t in self_start button button_and_restart damaged_copy store_power_cut power_menu saving installer installer_upgrade heart_rate bluetooth notices pair_code quick_panel charging low_battery restart motion direct_start; do
   start "$t" "test_$t.py"
 done
 start installer_cut_random test_installer_cut.py random
 start installer_cut_edges test_installer_cut.py edges
+start saving_key test_saving.py key
 start preview preview.py 0
 wait
 

@@ -136,7 +136,7 @@ void icon(int p, float x, float y, float r) {
     if (r < 2.5f) {
         return;
     }
-    static const u32 bg[MENU][2] = {{C(245, 245, 250), C(205, 205, 215)}, {0, 0},
+    static const u32 bg[MENU][2] = {{C(245, 245, 250), C(205, 205, 215)}, {C(110, 225, 110), C(35, 170, 70)},
                                     {C(255, 85, 120), C(215, 25, 70)},    {C(80, 205, 255), C(20, 110, 235)},
                                     {C(190, 240, 60), C(90, 180, 30)},    {C(255, 205, 70), C(240, 140, 25)},
                                     {C(195, 130, 255), C(125, 65, 225)},  {C(255, 110, 195), C(215, 45, 140)},
@@ -159,6 +159,13 @@ void icon(int p, float x, float y, float r) {
         L(0, 0, 18 * sint(s), -18 * cost(s), .8f, ORANGE);
         break;
     }
+    case NOTES: /* a speech bubble */
+        rrect(x - 13 * k, y - 11 * k, 26 * k, 18 * k, 7 * k, WHITE);
+        tri(x - 8 * k, y + 4 * k, x + 1 * k, y + 4 * k, x - 9 * k, y + 13 * k, WHITE);
+        for (int i = -1; i < 2; i++) {
+            L(i * 6, -2, i * 6, -2, 1.7f, C(35, 170, 70));
+        }
+        break;
     case HEART:
         L(-5.5f, -3.5f, -5.5f, -3.5f, 6.6f, WHITE);
         L(5.5f, -3.5f, 5.5f, -3.5f, 6.6f, WHITE);

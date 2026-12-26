@@ -12,21 +12,45 @@ SMALL_CODE_BEGIN
 #define HN 256
 
 /* raw samples (ring), cleaned samples */
-static short hb[HN];
+FAR_DATA static short hb[HN];
 
 int hn;
 
-float hx[HN];
+short hx[HN];
 
 HeartState heart;
 
 int h3, h8, h_i, h_ok, h_lim, h_level, bpm, bpm_good;
 
-static u32 h_at, h_total, bpm_at;
+static u32 h_at, h_total;
 
 static int h_dec, h_acc, h_cnt;
 
 float h_rate;
+
+/* the last readings, newest first: rate, minute of the day << 8, day << 19, month << 24 */
+FAR_DATA int past[PAST];
+
+/* one reading every five minutes; until then the newest one is only improved */
+FAR static void past_add(void) {
+    static u32 at;
+    if (!at || now - at > 300000) {
+        at = now;
+        for (int i = PAST - 1; i; i--) {
+            past[i] = past[i - 1];
+        }
+    }
+    past[0] = bpm | tod / 60 << 8 | day << 19 | month << 24;
+}
+
+/* One sample. The original asks for each half by itself; a longer read is not known to move on to the
+   second half. */
+static int h_sample(void) {
+    u8 a = 0, b = 0;
+    bus_get(PULSE, 0x20, &a, 1);
+    bus_get(PULSE, 0x21, &b, 1);
+    return (short)(a << 8 | b);
+}
 
 static void h_put(const u8 *p, int n) {
     for (int i = 0; i < n; i++) {
@@ -149,7 +173,8 @@ int heart_clean(void) {
             sum -= hb[(f + a++) % HN];
         }
         int p = i ? i - 1 : i, q = i < n - 1 ? i + 1 : i;
-        hx[i] = (hb[(f + p) % HN] + hb[(f + i) % HN] + hb[(f + q) % HN]) / 3.f - sum / (b - a);
+        float v = ((hb[(f + p) % HN] + hb[(f + i) % HN] + hb[(f + q) % HN]) / 3.f - sum / (b - a)) * 8;
+        hx[i] = v > 32000 ? 32000 : v < -32000 ? -32000 : (int)v;
     }
     return n;
 }
@@ -201,11 +226,13 @@ static void heart_measure(void) {
                 bpm_good--;
                 break;
             }
-            bpm = bpm ? (bpm * 2 + w + 1) / 3 : w;
+            bpm = bpm ? (bpm * 2 + w + (w > bpm ? 2 : 0)) / 3 : w;
             if (bpm_good < 5) {
                 bpm_good++;
             }
-            bpm_at = now;
+            if (bpm_good > 2) {
+                past_add();
+            }
             break;
         }
     }
@@ -214,16 +241,15 @@ static void heart_measure(void) {
 void heart_tick(void) {
     static u32 last;
     if (heart == H_TUNE) {
-        u8 b[2];
-        if (!bus_get(PULSE, 0x30, b, 1) || !(b[0] & 1)) {
+        u8 b;
+        if (!bus_get(PULSE, 0x30, &b, 1) || !(b & 1)) {
             if (now - h_at > 3000) {
                 heart = H_FAIL;
             }
             return;
         }
-        bus_get(PULSE, 0x20, b, 2);
         h_at = now;
-        if (heart_tune((short)(b[0] << 8 | b[1]))) {
+        if (heart_tune(h_sample())) {
             heart_run();
         }
         return;
@@ -231,7 +257,7 @@ void heart_tick(void) {
     if (heart != H_RUN) {
         return;
     }
-    u8 c = 0, b[2];
+    u8 c = 0;
     if (!bus_get(PULSE, 0x3F, &c, 1)) {
         return;
     }
@@ -239,8 +265,7 @@ void heart_tick(void) {
         c = 32;
     }
     while (c--) {
-        bus_get(PULSE, 0x20, b, 2);
-        int s = (short)(b[0] << 8 | b[1]);
+        int s = h_sample();
         h_total++;
         h_level += (s - h_level) / 8;
         h_acc += s;

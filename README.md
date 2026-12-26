@@ -10,9 +10,11 @@ These pictures are drawn by the real code on a PC (`python3 tests/gallery.py`).
 
 ## What works
 
-Nine watch faces, always-on screen, steps, heart rate, sleep, workouts, water, timer, alarm, stopwatch, calculator, level, dice, torch, settings, raise to wake, vibration. Settings and today's counts survive a power off.
+Nine watch faces, always-on screen (double tap to wake), steps, heart rate, sleep, workouts, water, timer, alarm, stopwatch, calculator, level, dice, torch, settings, raise to wake, vibration. Settings and today's counts survive a power off.
 
-**Not there yet:** Bluetooth, so no notifications or phone app. Battery life has not been measured over several days, and a complete freeze needs a power cut.
+**With a phone** (switch it on on the Bluetooth page): the Mibro Fit app adds the watch, and SMS from an iPhone shows up on the Messages page (in the menu, or drag right on the clock).
+
+**Not there yet:** WhatsApp messages did not appear in our tests with an iPhone. Not yet tried on a real watch: notifications from Android, and alarms, do-not-disturb hours, the reminder to move and "Find phone" from the app. No music, weather or history in the app yet. Battery life has not been measured over several days.
 
 ## Before you try it
 

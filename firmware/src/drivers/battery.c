@@ -2,6 +2,7 @@
 #include "drivers/battery.h"
 
 #include "common.h"
+#include "drivers/bluetooth.h"
 #include "drivers/memory_map.h"
 #include "drivers/timing.h"
 #include "system/state.h"
@@ -16,9 +17,9 @@ int plugged(void) {
 
 int battery_mine;
 
-static void clocks(int off) {
-    REG(0x40001074) = off;
-    REG(0x4000107C) = off;
+FAR void analog_clock(int on) {
+    REG(0x40001074) = !on;
+    REG(0x4000107C) = !on;
     do {
         REG(0x4000100C) = 8;
     } while (REG(0x4000100C));
@@ -32,7 +33,7 @@ static void clocks(int off) {
 int battery_raw(void) {
     static int bad;
     rom_pin(7, 0xD0);
-    clocks(0);
+    analog_clock(1);
     REG(0x400A00D0) |= 1;
     wait_us(300);
     for (int i = 0; i < 33; i++) {
@@ -75,7 +76,8 @@ int battery_raw(void) {
     TOUCH_LOG[2] = n ? sum / n : -1;
     TOUCH_LOG[3] = ADC(0);
     REG(0x400A00D0) &= ~1u;
-    clocks(1);
+    /* the radio still needs it: without this clock its adverts never leave the watch */
+    analog_clock(bt_state != BT_OFF && bt_state != BT_FAILED);
     int v = n ? ((sum / n * 25) >> 6) * 4 + 70 : -1;
     battery_mine = v;
     int f = FIRMWARE_MV & 0xFFFF;

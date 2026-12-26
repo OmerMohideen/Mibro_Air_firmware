@@ -12,7 +12,7 @@ SMALL_CODE_BEGIN
 
 float gx, gy, gz = 1;
 
-int motion_ok, shaken, raised;
+int motion_ok, shaken, raised; /* raised: 1 = the arm came up, -1 = it went down */
 
 /* how the watch was held when last touched */
 static float seenx, seeny, seenz;
@@ -65,7 +65,12 @@ static void motion(float x, float y, float z) {
     float g = sqrt_(gx * gx + gy * gy + gz * gz),
           c = g > .3f && seen ? (gx * seenx + gy * seeny + gz * seenz) / g : 0;
     if (!asleep) {
-        away = near_ = 0;
+        away = 0;
+        near_ = seen && c < .5f ? near_ + 1 : 0;
+        if (near_ > 20) {
+            raised = -1;
+            near_ = 0;
+        }
     } else if (c < .6f) {
         away = 1;
         near_ = 0;

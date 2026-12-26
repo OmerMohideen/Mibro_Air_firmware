@@ -35,7 +35,7 @@ void draw_water(void) {
     if (y1 > YB) {
         y1 = YB;
     }
-    static float w1[61], w2[61];
+    float w1[61], w2[61];
     for (int i = 0; i < 61; i++) {
         w1[i] = top + 4 * sint(i * 4 / 190.f + T * .35f);
         w2[i] = top - 3 + 4 * sint(i * 4 / 160.f - T * .28f + .4f);

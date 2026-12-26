@@ -125,8 +125,8 @@ echo   answer %RES:~-2%, chip %CHIP%, protection %PROT%, copies %CA:~-1% %CB:~-1
 exit /b
 """
 INST = (
-    HEAD.replace("@TITLE@", "Mibro Air - permanent install 4")
-    + r"""echo PERMANENT INSTALL. After this the watch starts my system by itself after every power on.
+    HEAD.replace("@TITLE@", "Mibro Air - permanent install 5")
+    + r"""echo PERMANENT INSTALL. After this the watch starts my system at once after every power on.
 echo.
 echo This writes to the chip the watch starts from:
 echo   1. practises on one empty 4 KB block: erase, write, erase
@@ -136,7 +136,7 @@ echo   4. only if all of it reads back right: marks the first start table as not
 echo If an older starter is installed, it first switches back to the original by rewriting the
 echo first start table, 4 KB, as in your backup, and then does the steps above.
 echo The original firmware copy that you use now is not erased or written.
-echo To go back: run mibro_go_back_to_original.bat, or choose Original in the power menu, or hold the side button for 6 seconds while it starts.
+echo To go back: run mibro_go_back_to_original.bat, or choose Original in the power menu, or hold the side button for 6 seconds at power on.
 echo.
 echo Before you start: the watch must be running with its screen on, the original or my system,
 echo a mibro_os file must have stored its copy with UPDATE, and flash_a.bin must be safe on the PC.
@@ -222,7 +222,7 @@ goto end
 :good
 echo INSTALLED, and everything was read back and checked.
 echo Now switch the supply off, wait 2 seconds, and on again. 
-echo The original shows first, then my system starts a few seconds later.
+echo My system then starts at once. The original does not show any more.
 """
     + TAIL
 )

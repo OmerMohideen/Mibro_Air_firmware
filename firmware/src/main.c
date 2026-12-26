@@ -4,6 +4,7 @@
 #include "common.h"
 #include "drivers/backlight.h"
 #include "drivers/battery.h"
+#include "drivers/bluetooth.h"
 #include "drivers/i2c.h"
 #include "drivers/lcd.h"
 #include "drivers/memory_map.h"
@@ -17,6 +18,7 @@
 #include "system/clock.h"
 #include "system/heart_rate.h"
 #include "system/motion.h"
+#include "system/phone_link.h"
 #include "system/state.h"
 #include "system/watch.h"
 #include "ui/navigation.h"
@@ -40,6 +42,8 @@ __attribute__((noinline, noreturn)) static void run(void) {
     }
     REG(0x20037CA8) = 0;
     REG(0xE000ED08) = 0x20038B00;
+    REG(0xE000ED24) = 0;
+    REG(0xE000E180) = REG(0xE000E184) = ~0u; /* an update may start while Bluetooth is on */
     pixel_mode = update ? mode : REG(SF1 + 0x28);
     MINE[0] = pixel_mode;
     MINE[1] = 0x4D594F53;
@@ -53,6 +57,9 @@ __attribute__((noinline, noreturn)) static void run(void) {
         year = date >> 20 & 127;
     }
     lost = alone;
+    if (alone) {
+        watchdog_start(); /* a freeze while the parts start counts as a failed start */
+    }
     if (lost) {
         tod = 43200;
         day = 1;
@@ -98,8 +105,13 @@ __attribute__((noinline, noreturn)) static void run(void) {
         show(S_CLOCK);
         used = now;
     }
-    int tx = 0, ty = 0, finger_ = 0, held = 0, warm = 0;
+    int tx = 0, ty = 0, finger_ = 0, held = 0, warm = 0, still_for = 0;
+    u32 seen_at = 0;
+    watchdog_start();
     for (;;) {
+        watchdog_feed();
+        bt_work();
+        phone_work();
         time_update();
         u32 d = cycles / 128000;
         cycles %= 128000;
@@ -117,9 +129,9 @@ __attribute__((noinline, noreturn)) static void run(void) {
         u32 t0 = REG(0xE000E018);
         {
             int ax, ay;
-            static u32 read_at, seen_at;
+            static u32 read_at;
             static int gone;
-            if ((now - read_at >= 8 || asleep) && !(asleep && aod)) {
+            if (now - read_at >= 8 || asleep) {
                 read_at = now;
                 /* short gaps in the readings do not lift the finger */
                 if (read_touch(&ax, &ay)) {
@@ -152,13 +164,23 @@ __attribute__((noinline, noreturn)) static void run(void) {
         u32 t2 = REG(0xE000E018);
         if (draw_) {
             lcd_wake();
-            lcd_picture();
+            still_for = lcd_picture() ? 0 : still_for + 1;
             after_picture();
             lcd_wait();
         }
-        /* about 60 pictures a second is enough; 25 checks a second while dimmed or off */
+        /* about 60 pictures a second is enough; 25 checks a second while dimmed or off, more after a touch:
+         * it may be the first of two taps */
         u32 t3 = us(t0);
-        int want = asleep ? 40 : lowp ? 33 : finger_ || warm ? 8 : 16;
+        /* nothing moves, or only the hands of the clock: half as many pictures look the same and save power
+         */
+        int slow = move == STILL && !light_moves() &&
+                   (still_for > 12 || (page == CLOCK && now - opened[CLOCK] > 1000));
+        int want = asleep && !warm && now - seen_at > 600 && !light_moves() ? 40
+                   : asleep                                                 ? 8
+                   : lowp                                                   ? 33
+                   : finger_ || warm                                        ? 8
+                   : slow                                                   ? 33
+                                                                            : 16;
         if (t3 < 100000 && (int)t3 / 1000 < want) {
             rest_ms(want - t3 / 1000);
         }
@@ -169,6 +191,7 @@ __attribute__((noinline, noreturn)) static void run(void) {
         }
         if (leave_to && now - leave_at > 500) {
             motor(0);
+            bt_stop();
             heart_off();
             keep_save();
             time_note();

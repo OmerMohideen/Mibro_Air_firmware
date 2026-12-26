@@ -1,13 +1,19 @@
 /* Everything that runs in the background, on every screen. */
 #include "system/services.h"
 
+#include "apps/alert.h"
+#include "apps/notices.h"
+#include "apps/settings.h"
 #include "common.h"
 #include "drivers/battery.h"
 #include "drivers/motor.h"
 #include "system/clock.h"
 #include "system/heart_rate.h"
 #include "system/motion.h"
+#include "system/phone_link.h"
 #include "system/state.h"
+#include "ui/navigation.h"
+#include "ui/pages.h"
 
 SMALL_CODE_BEGIN
 
@@ -30,8 +36,54 @@ static void wake(void) {
     used = now;
 }
 
+/* a short message, unless something more important rings */
+FAR static void message(int what) {
+    if (page != CALIB && (!alert || alert >= NOTICE)) {
+        alert = what;
+        alert_at = now;
+    }
+}
+
+/* Measures as seldom as the original: every 5 minutes, every minute when it gets low, and often on the
+   charger. Warns at 15, 10 and 5%, and switches off after two very low measurements: running a battery
+   completely empty damages it. */
+FAR static void battery_work(void) {
+    FAR_DATA static u32 at, fell;
+    FAR_DATA static int before, empty, warn = 15;
+    u32 every = usb ? 5000 : volts <= 3620 ? 60000 : 300000;
+    if (now - at > every || percent < 0 || usb != before) {
+        at = now;
+        before = usb;
+        int v = battery_raw();
+        if (v > 0) {
+            volts = volts ? (volts * 3 + v) / 4 : v;
+            int p = full_at(volts);
+            /* as in the original: it rises only on the charger, and falls one step at a time */
+            if (percent < 0 || (usb && p > percent)) {
+                percent = p;
+            } else if (p < percent && now - fell >= 60000) {
+                percent--;
+                fell = now;
+            }
+            empty = v <= 3050 && !usb ? empty + 1 : 0;
+        } else if (percent < 0) {
+            percent = 0;
+        }
+        if (usb) {
+            warn = 15;
+        } else if (volts && (percent <= warn || empty > 1)) {
+            warn = (percent - 1) / 5 * 5;
+            message(LOW_BATTERY);
+        }
+    }
+    if (empty > 1 && !usb && !leave_to && now - at > 2500) {
+        leave_to = 1;
+        leave_at = now;
+    }
+}
+
 void services(u32 dt) {
-    static u32 mot, bat, pulse;
+    static u32 mot, pulse;
     static int last_min = -1;
     now += dt;
     tod_ms += dt;
@@ -64,7 +116,7 @@ void services(u32 dt) {
             if (minute_steps >= 60) {
                 active++;
             }
-            if (al_on && mi == al_h * 60 + al_m && !alert) {
+            if ((phone_minute(mi) || (al_on && mi == al_h * 60 + al_m)) && (!alert || alert >= NOTICE)) {
                 alert = 2;
                 alert_at = now;
             }
@@ -91,12 +143,17 @@ void services(u32 dt) {
                 quiet = 0;
             }
         }
-        if (mi % 60 == 0) {
-            if (move_on && !dnd && !alert && sp_on != 1 && h >= 9 && h <= 21 && steps - steps_hour < 100) {
-                alert = 5;
-                alert_at = now;
-            }
+        /* as in the original: 45 minutes without 30 steps, in the hours that the app sets */
+        static int sit;
+        if (steps - steps_hour > 30 || steps < steps_hour) {
             steps_hour = steps;
+            sit = 0;
+        }
+        sit += !usb;
+        if (sit == 45 && move_on && !dnd && !alert && sp_on != 1 && within(&move_time, mi)) {
+            alert = 5;
+            alert_at = now;
+            sit = 0;
         }
     }
     if (sp_on == 1) {
@@ -134,20 +191,21 @@ void services(u32 dt) {
         pulse = now;
         heart_tick();
     }
-    if (now - bat > 5000 || percent < 0) {
-        bat = now;
-        int v = battery_raw();
-        usb = plugged();
-        if (v > 0) {
-            volts = volts ? (volts * 3 + v) / 4 : v;
-            int p = full_at(volts);
-            if (percent < 0 || p > percent + 1 || p < percent - 1 || p == 100 || p == 0) {
-                percent = p;
-            }
-        } else if (percent < 0) {
-            percent = 0;
+    /* say so when the charger comes; a loose contact counts once */
+    static u32 on_at;
+    static int was_off;
+    usb = plugged();
+    if (!usb) {
+        was_off |= now - on_at > 2000;
+    } else {
+        on_at = now;
+        if (was_off) {
+            message(CHARGING);
         }
+        was_off = 0;
     }
+    battery_work();
+    notice_work();
     if (alert) {
         if (asleep) {
             wake();
@@ -158,7 +216,7 @@ void services(u32 dt) {
             b = now;
             buzz(alert < 3 ? 400 : 120);
         }
-        if (now - alert_at > (alert < 3 ? 60000u : 7000u)) {
+        if (now - alert_at > (alert < 3 ? 60000u : alert >= CHARGING ? 3000u : 7000u)) {
             alert = 0;
         }
     }
@@ -167,10 +225,14 @@ void services(u32 dt) {
         motor(0);
     }
     if (raised) {
-        raised = 0;
-        if (raise_on && !lowp && !dnd && asleep) {
-            wake();
+        if (raise_on && !lowp && !dnd) {
+            if (asleep) {
+                wake();
+            } else if (raised < 0 && home(page) && !alert && now - used > 1500) {
+                used = now - (1u << 24); /* the arm went down: as if nobody touched it for hours */
+            }
         }
+        raised = 0;
     }
 }
 

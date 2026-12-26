@@ -43,7 +43,7 @@ void draw_stopwatch(void) {
         dot(179, 184, 19, DARK);
         text(&F14, 179, 189, MID, "Lap", sw_on ? WHITE : GREY);
     }
-    main_button(sw_on, (t / 1000 % 60) / 60.f, ORANGE, C(70, 36, 12));
+    main_button(sw_on, (t % 60000) / 60000.f, ORANGE, C(70, 36, 12));
 }
 
 SMALL_CODE_END

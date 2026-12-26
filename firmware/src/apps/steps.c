@@ -15,10 +15,9 @@ SMALL_CODE_BEGIN
 
 void draw_steps(void) {
     char b[20], *p;
-    float g = clamp01(T * 1.4f);
-    g *= 2 - g;
+    float g = grown();
     header("Steps", PINK);
-    num(b, steps, 1);
+    num(b, (int)(steps * g + .5f), 1);
     big(b, 0, 0, 110);
     p = put_s(b, "of ");
     p = num(p, goal, 1);

@@ -8,15 +8,19 @@
 
 SMALL_CODE_BEGIN
 
-const App APP[APPS] = {{CLOCK, 0, 0},  {HEART, -2, 0},   {STEPS, 2, 0},     {WATER, -1, -1},
-                       {TIMER, 1, -1}, {ALARM, -1, 1},   {STOPWATCH, 1, 1}, {SETTINGS, 0, -2},
-                       {LEVEL, -2, 2}, {BATTERY, 3, -1}, {CALC, 4, 0},      {TORCH, 3, 1},
-                       {DICE, 2, 2},   {SPORT, -3, 1},   {SLEEP, -3, -1},   {PHONE, 0, 2}};
+const App APP[APPS] = {
+    {CLOCK, 0, 0}, {HEART, -2, 0},    {STEPS, 2, 0},   {WATER, -1, -1},  {TIMER, 1, -1},    {ALARM, -1, 1},
+    {NOTES, 1, 1}, {SETTINGS, 0, -2}, {LEVEL, -2, 2},  {BATTERY, 3, -1}, {CALC, 4, 0},      {TORCH, 3, 1},
+    {DICE, 2, 2},  {SPORT, -3, 1},    {SLEEP, -3, -1}, {PHONE, 0, 2},    {STOPWATCH, 2, -2}};
 
 /* menu position, speed, and where it is heading */
 float mx, my, vx, vy, tx_, ty_;
 
 int pressed = -1;
+
+int squeezed;
+
+float squeeze;
 
 /* where icon i is now; returns its radius */
 float place(int i, float *x, float *y) {
@@ -29,7 +33,7 @@ float place(int i, float *x, float *y) {
 }
 
 /* the icon under or closest to the finger, or -1; small ones get a little extra room */
-int nearest(float x, float y) {
+COLD int nearest(float x, float y) {
     int best = -1;
     float bd = 14;
     for (int i = 0; i < APPS; i++) {
@@ -63,7 +67,7 @@ void settle(void) {
 void draw_menu(void) {
     for (int i = 0; i < APPS; i++) {
         float x, y, r = place(i, &x, &y);
-        icon(APP[i].page, x, y, i == pressed ? r * .88f : r);
+        icon(APP[i].page, x, y, i == squeezed ? r * (1 - .14f * squeeze) : r);
     }
 }
 

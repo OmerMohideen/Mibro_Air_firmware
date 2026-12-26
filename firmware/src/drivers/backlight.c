@@ -20,6 +20,8 @@ void light(int p) {
         lcd_command(0x28);
         rest_ms(120);
         lcd_command(0x10);
+        /* it must not be woken sooner: the original waits as long */
+        rest_ms(110);
         lcd_off = 1;
         return;
     }

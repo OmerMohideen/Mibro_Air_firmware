@@ -10,6 +10,7 @@
 #include "apps/heart.h"
 #include "apps/level.h"
 #include "apps/menu.h"
+#include "apps/notices.h"
 #include "apps/phone.h"
 #include "apps/quick_panel.h"
 #include "apps/settings.h"
@@ -23,7 +24,9 @@
 #include "common.h"
 #include "system/clock.h"
 #include "ui/faces.h"
+#include "system/state.h"
 #include "ui/pages.h"
+#include "ui/widgets.h"
 
 SMALL_CODE_BEGIN
 
@@ -34,8 +37,12 @@ void draw(int p) {
     switch (p) {
     case CLOCK:
         draw_face(face);
+        if (usb) {
+            charge_sign();
+        }
         break;
-    case DIGITAL:
+    case NOTES:
+        draw_notice(notice_shown);
         break;
     case HEART:
         draw_heart();
@@ -115,6 +122,9 @@ int grow, finger;
 
 void show(int p) {
     opened[p] = now;
+    if (p == HEART) {
+        heart_roll = heart_to = 0;
+    }
 }
 
 void reveal(int to, int growing, float x, float y) {
@@ -138,7 +148,7 @@ int home(int p) {
 void icon_xy(int p, float *x, float *y) {
     *x = *y = 119.5f;
     for (int i = 0; i < APPS; i++) {
-        if (APP[i].page == (p == DIGITAL ? CLOCK : p)) {
+        if (APP[i].page == p) {
             place(i, x, y);
         }
     }
@@ -171,7 +181,10 @@ COLD void slide_to(int p, int left) {
 }
 
 COLD int parent(int p) {
-    return set_id(p) > 0 || p == CALIB ? SETTINGS : p == PANEL ? CLOCK : p == SYSTEM ? PHONE : MENU;
+    return set_id(p) > 0 || p == CALIB ? SETTINGS
+           : p == PANEL || p == NOTES  ? CLOCK
+           : p == SYSTEM               ? PHONE
+                                       : MENU;
 }
 
 SMALL_CODE_END

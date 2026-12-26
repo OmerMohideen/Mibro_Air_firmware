@@ -13,7 +13,7 @@ ORIGINAL_AT, ORIGINAL_SIZE = 0x3000, 0x2BD58
 ORIGINAL_CRC = 0x4DDD
 COPY_B_PAGE = 0x35  # in blocks of 4 KB
 STARTER_AT = 0x2003DF00
-HOOK_FROM, HOOK_TO = 0x23494, 0x3DF10  # the changed call in the main loop, and the starter's hook()
+HOOK_FROM, HOOK_TO = 0x23490, 0x3DF10  # main() starts the original's system here; the starter's hook()
 PATCHED = (0x1D8, 0x1DC, 0x1E0, HOOK_FROM)
 
 

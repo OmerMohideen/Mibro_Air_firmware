@@ -27,7 +27,7 @@ float tilt(float *x, float *y) {
     return (s + s * s * s / 6 + s * s * s * s * s * .075f + s * s * s * s * s * s * s * .0446f) * 57.3f;
 }
 
-void draw_level(void) {
+COLD void draw_level(void) {
     float x, y, a = tilt(&x, &y);
     int flat = a < 1;
     u32 c = flat ? GREEN : ORANGE;

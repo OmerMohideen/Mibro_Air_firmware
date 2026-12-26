@@ -193,7 +193,8 @@ if not "%STOREKEY%"=="0x0" for /f "tokens=3,4" %%A in ('findstr /b /c:"20037CA4 
 echo.
 echo STARTED. Tap the clock for the app menu. Hold the clock to change the watch face.
 echo Hold the side button 2 seconds for Shut Down and Restart, 5 seconds to adjust the touch.
-echo To go back to the original firmware, switch the watch supply off and on.
+echo Back to the original firmware: run mibro_go_back_to_original.bat. If you never did the permanent install,
+echo switching the watch supply off and on is enough.
 
 :end
 echo.

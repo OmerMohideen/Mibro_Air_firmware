@@ -1,9 +1,11 @@
-"""Settings and today's counts must survive a power off, a cut in the middle of a save, and foreign data."""
+"""Settings and today's counts must survive a power off, a cut in the middle of a save, and foreign data.
+"key": the key of the paired phone must also survive a new TRY, which saves nothing."""
 
 import contextlib
 import io
 import struct
 import subprocess
+import sys
 
 import emulator
 
@@ -16,6 +18,8 @@ A = {
     ).stdout.splitlines()
     if len(l.split()) == 3
 }
+
+A["phone_alarm_last"] = A["phone_alarm"] + 16
 
 
 def session(
@@ -68,15 +72,43 @@ def session(
     return g
 
 
+if sys.argv[1:] == ["key"]:
+    KEY = 0x20037B80  # not cleared and not loaded: a key that is marked as new wins, anything else does not
+    assert A["bt_bond"] == KEY and A["code_end"] <= 0x20035600
+    MARK = 0x444E4F42
+    old, new, junk = ([n + i for i in range(7)] for n in (100, 200, 300))
+    key = lambda g: [g(KEY + 4 * i) for i in range(7)]
+    start = lambda words: [(KEY, struct.pack("<8i", *words))]
+    emulator.W["pre"] = start([*old, MARK])
+    assert key(session("a key is saved", saves=1, T=1.6)) == old
+    emulator.W["pre"] = start([*junk, 0])
+    assert key(session("after power off: the saved key")) == old
+    emulator.W["pre"] = start([*new, MARK])
+    assert key(session("TRY again: the newer key", save=False)) == new, "a new TRY lost the key"
+    emulator.W["pre"] = []
+    sys.exit()
+
 session("1 not allowed", save=False, sets={"face": 4})
 session("2 first allowed")
 session(
     "3 change things",
-    sets={"face": 4, "goal": 12000, "steps": 3210, "water": 1250, "al_h": 5, "bright": 1},
+    sets={
+        "face": 4,
+        "goal": 12000,
+        "steps": 3210,
+        "water": 1250,
+        "al_h": 5,
+        "bright": 1,
+        "past": 72 | 609 << 8,
+        "phone_alarm": 0x1234567,
+        "phone_alarm_last": 0x89ABCD,
+    },
     saves=1,
     T=1.6,
 )
-session("4 after power off")
+g = session("4 after power off")
+assert g("past") == 72 | 609 << 8 and g("face") == 4 and g("steps") == 3210, "not kept"
+assert (g("phone_alarm"), g("phone_alarm_last")) == (0x1234567, 0x89ABCD), "alarms not kept"
 session("5 forty saves", saves=40, T=3.4)
 session("6 after power off")
 session("7 power cut while saving", sets={"goal": 9000}, saves=1, cut=1, T=1.6)

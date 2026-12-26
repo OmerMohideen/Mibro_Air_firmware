@@ -118,7 +118,7 @@ int cal_step(int touching, int x, int y) {
     return now - cal_t > 4000;
 }
 
-void draw_calib(void) {
+COLD void draw_calib(void) {
     char b[16], *p;
     if (cal_i < 5) {
         int x = DOT[cal_i][0], y = DOT[cal_i][1],

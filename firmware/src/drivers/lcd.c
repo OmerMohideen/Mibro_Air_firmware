@@ -18,7 +18,7 @@ static int sending;
 
 static u32 band[24];
 
-static u16 *const STRIP[2] = {(u16 *)0x20035600, (u16 *)0x200368C0};
+u16 *const STRIP[2] = {(u16 *)0x20035600, (u16 *)0x200368C0};
 
 void lcd_wait(void) {
     if (sending) {
@@ -53,7 +53,8 @@ void lcd_window(u32 cmd, int a, int b) {
 SMALL_CODE_END
 
 /* send what changed: strips of ten rows, only the changed columns */
-void lcd_picture(void) {
+int lcd_picture(void) {
+    int sent = 0;
     static int which, cl = 0, cr = 239;
     for (int i = 0; i < 24; i++) {
         int l = DL[i] & ~1, r = DR[i] | 1;
@@ -96,7 +97,9 @@ void lcd_picture(void) {
         lcd_window(0x2B, i * 10, i * 10 + 9);
         lcd_send(0x2C << 23, STRIP[which], w * 40);
         which ^= 1;
+        sent++;
     }
+    return sent;
 }
 
 SMALL_CODE_BEGIN

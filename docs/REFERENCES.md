@@ -75,7 +75,7 @@ Names of source files are still in the original firmware and in the chip's ROM. 
 | `llc`, `lld` | the lower layers, close to the radio | chip ROM |
 | `ota/otas` | another update service | chip ROM |
 
-So the firmware was very likely made with OnMicro's SDK, and a large part of the Bluetooth code is in the ROM. Nothing of this has been tried from our system.
+So the firmware was very likely made with OnMicro's SDK, and a large part of the Bluetooth code is in the ROM. How our system starts it is in [HARDWARE.md](HARDWARE.md), section 11.
 
 ### What would help most
 

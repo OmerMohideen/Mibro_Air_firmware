@@ -1,6 +1,7 @@
 /* When something rings: timer, alarm, goals. */
 #include "apps/alert.h"
 
+#include "apps/notices.h"
 #include "common.h"
 #include "gfx/colours.h"
 #include "gfx/drawing.h"
@@ -30,6 +31,41 @@ COLD static void bell(float x, float y, float a, float k, u32 c) {
 COLD void draw_alert(void) {
     char b[24], *p;
     float t = (view - alert_at) * .001f;
+    if (alert == NOTICE) {
+        draw_notice(0);
+        return;
+    }
+    if (alert == LOW_BATTERY) {
+        arc(119.5f, 119.5f, 111, 5, 0, 1, C(70, 14, 18));
+        arc(119.5f, 119.5f, 111, 5, 0, maxf(percent * .01f, .01f), RED);
+        /* an empty battery; what is left in it blinks */
+        rrect(99, 52, 38, 22, 6, RED);
+        rrect(102, 55, 32, 16, 4, 0);
+        rrect(138, 59, 4, 8, 2, RED);
+        if ((int)(t * 2.5f) % 2 == 0) {
+            rrect(104, 57, 7, 12, 3, RED);
+        }
+        num(b, percent, 1);
+        big(b, "%", RED, 142);
+        text(&F18, 120, 178, MID, "Low battery", WHITE);
+        return;
+    }
+    if (alert == CHARGING) {
+        /* the ring fills and the number counts along; then a light runs round it, and the lightning beats */
+        float e = 1 - clamp01(t * 1.1f), q = (1 - e * e * e) * percent / 100, a = (t - .7f) * .9f;
+        a -= fl(a);
+        a *= q + .12f;
+        arc(119.5f, 119.5f, 111, 5, 0, 1, C(20, 60, 30));
+        arc(119.5f, 119.5f, 111, 5, 0, q, LIME);
+        if (t > .7f && a - .12f < q) {
+            arc(119.5f, 119.5f, 111, 5, maxf(a - .12f, 0), minf(a, q), C(235, 255, 170));
+        }
+        bolt(119.5f, 65, 1.3f * clamp01(t * 4) + .14f * sint(t * 1.2f), LIME);
+        num(b, (int)(q * 100 + .5f), 1);
+        big(b, "%", LIME, 142);
+        text(&F18, 120, 178, MID, percent < 100 ? "Charging" : "Charged", WHITE);
+        return;
+    }
     if (alert == 5) {
         header("Move", GREEN);
         dot(119.5f, 104, 38, C(14, 52, 26));

@@ -1,20 +1,15 @@
-/* Starts my own watch system from the picture chip once the original firmware is up.
+/* Starts my own watch system from the picture chip, in place of the original's system.
    Reads only: this program has no erase or write command for any flash chip. Hold the side button for 6
-   seconds while the original is on the screen to stay in it. */
+   seconds at power on to get the original. */
 typedef unsigned u32;
 typedef unsigned char u8;
 #define REG(a) (*(volatile u32 *)(a))
 #define SF0    0x51000000u
 /* part of the copied program, so it is 0 at every start */
 __attribute__((section(".vars"), used)) static volatile u32 V[4] = {0, 0, 0, 0};
-__attribute__((section(".data.v2"), used)) static volatile u32 V2[4] = {0, 0, 0, 0};
-/* 0 waiting, 1 button: original stays, 2 too many failed starts, 3 no good copy found, 4 started */
+/* 0 busy, 1 button: original stays, 2 too many failed starts, 3 no good copy found, 4 started */
 #define STATE V[0]
-#define SINCE V[1]
-#define SEEN  V[2]
 #define WHY   V[3]
-#define HELD  V2[0]
-#define FAILS V2[1]
 #define TRIES REG(0x2003FFF0)
 #define WISH  REG(0x2003FFF4) /* chosen in the power menu: the original, once */
 #define BUF   ((u32 *)0x2003E600)
@@ -164,83 +159,8 @@ __attribute__((noreturn)) static void launch(u32 at) {
     __builtin_unreachable();
 }
 
-/* stands where the main loop called its work function */
-__attribute__((section(".first"), used)) void hook(void) {
-    ((void (*)(void))0x257DD)();
-    if (STATE) {
-        return;
-    }
-    /* a real power on: what memory still holds from before does not count */
-    if (REG(0x400E00EC) & 0x40) {
-        REG(0x400E00EC) &= ~0x40u;
-        TRIES = 0;
-        WISH = 0;
-    }
-    if (WISH == 0x4F524947) {
-        STATE = 1;
-        TRIES = 0;
-        WISH = 0;
-        return;
-    }
-    /* the button also switches the watch on, so only a long hold, 6 seconds, means: stay in the original */
-    if (!(REG(0x41200000) >> 5 & 1)) {
-        if (!HELD) {
-            HELD = CLOCK | 1;
-        } else if (CLOCK - HELD > 6 * 32768u) {
-            STATE = 1;
-            TRIES = 0;
-        }
-        return;
-    }
-    HELD = 0;
-    if ((TRIES & 0xFFFF0000) != 0x54520000) {
-        TRIES = 0x54520000;
-    }
-    u32 mv = REG(0x2002B358);
-    int ready = (REG(0x2002B08C) & 255) == 1 && REG(0x2002BD0C) >> 24 == 0 && (REG(0x2002BD10) & 255) == 1 &&
-                mv > 2500 && mv < 5000;
-    if (!ready) {
-        SEEN = 0;
-        return;
-    }
-    if (!SEEN) {
-        SEEN = 1;
-        SINCE = CLOCK;
-        return;
-    }
-    if (CLOCK - SINCE < 65536u) {
-        return;
-    }
-    if ((TRIES & 0xFFFF) >= 3) {
-        STATE = 2;
-        TRIES = 0;
-        return;
-    }
-    u32 mask;
-    __asm volatile("mrs %0,primask\n cpsid i" : "=r"(mask));
-    /* the original is fetching a picture at this moment: let it finish and come back */
-    if ((REG(0x40001010) & 1) || ((REG(SF0 + 8) & 1) && CLOCK - SINCE < 7 * 32768u)) {
-        if (!mask) {
-            __asm volatile("cpsie i");
-        }
-        return;
-    }
-    if (REG(SF0 + 8) & 1) {
-        u32 a = CLOCK;
-        while (!(REG(SF0 + 4) & 1) && CLOCK - a < 1600) {
-        }
-        REG(SF0 + 4) = 1;
-        REG(SF0 + 8) = 0;
-    }
-    /* the reading speed that the original uses for the picture chip */
-    u32 c0 = REG(SF0 + 0x28), c1 = REG(SF0 + 0x2C);
-    if (REG(0x2003EB5C)) {
-        REG(SF0 + 0x28) = REG(0x2003EB5C);
-        REG(SF0 + 0x2C) = REG(0x2003EB60);
-    }
-    sf0(0xAB000000, 0, 0x0802);
-    wait(100);
-    WHY = 0;
+/* the newest good copy, or -1 */
+static int newest(void) {
     int pick = -1;
     u32 no[2] = {0, 0};
     if ((sf0(0x9F000000, 0, 0x2001) & 0xFFFFFF) == 0x5E4017) {
@@ -258,19 +178,91 @@ __attribute__((section(".first"), used)) void hook(void) {
     } else {
         WHY = 2;
     }
-    if (pick >= 0) {
-        TRIES++;
-        launch(0x750000 + pick * 0x20000);
+    return pick;
+}
+
+/* Stands where the original, with the chip set up, would start its own system (23490 calls 1896C). Mine
+   starts here instead: the original's screens, menus and services never run. The routines below are the ones
+   the original uses to set up the parts of the watch, in its order (7180). */
+#define SET_UP(at) (STEP = (at), ((void (*)(void))((at) | 1))())
+/* the last thing that was started; a restart keeps it, so a log can show where it stopped */
+#define STEP REG(0x2003FFF8)
+
+static int stay(int why) {
+    STATE = why;
+    TRIES = 0;
+    WISH = 0;
+    return 1;
+}
+
+static int stays(void) {
+    SET_UP(0x7AF4);               /* button and charger pins */
+    if (REG(0x400E00EC) & 0x40) { /* a real power on: what memory still holds from before does not count */
+        REG(0x400E00EC) &= ~0x40u;
+        TRIES = 0;
+        WISH = 0;
     }
-    /* try again in 2 seconds, six times */
-    REG(SF0 + 0x28) = c0;
-    REG(SF0 + 0x2C) = c1;
-    if (++FAILS < 6) {
-        SINCE = CLOCK;
-    } else {
+    if (WISH == 0x4F524947) {
+        return stay(1);
+    }
+    wait(2000);
+    /* held for 6 seconds: the original */
+    for (u32 a = CLOCK; !(REG(0x41200000) >> 5 & 1);) {
+        if (CLOCK - a > 6 * 32768u) {
+            return stay(1);
+        }
+    }
+    if ((TRIES & 0xFFFF0000) != 0x54520000) {
+        TRIES = 0x54520000;
+    }
+    if ((TRIES & 0xFFFF) >= 3) {
+        return stay(2);
+    }
+    SET_UP(0x5C00); /* picture chip: leaves it switched off */
+    SET_UP(0x41C4); /* on: the original does this only with the screen */
+    wait(10000);
+    sf0(0xAB000000, 0, 0x0802);
+    wait(100);
+    WHY = 0;
+    return 0;
+}
+
+__attribute__((section(".first"), used)) void hook(void) {
+    if (!stays()) {
+        int pick = -1;
+        for (int i = 0; i < 6 && pick < 0; i++) {
+            pick = newest();
+        }
+        /* the watch's own Bluetooth address, from the settings that the original keeps */
+        unsigned short n = 6;
+        if (pick >= 0 && ((int (*)(int, int, void *, void *))0x1B9F9)(2, 1, (void *)0x20035007, &n) < 0) {
+            WHY = 4;
+            pick = -1;
+        }
+        if (pick >= 0) {
+            TRIES++;
+            /* from here a freeze restarts the watch; after three of them the original stays */
+            ((void (*)(int))0x0800B165)(16);
+            SET_UP(0xB034);                              /* motor */
+            SET_UP(0x1620);                              /* battery */
+            SET_UP(0x14D04);                             /* touch */
+            *(volatile unsigned short *)0xA76E = 0x4770; /* return, and do not draw the original's clock */
+            /* the processor may still hold the old instruction: cache off, empty, on (ROM routines) */
+            __asm volatile("dsb");
+            ((void (*)(int))0x0800A6E3)(0);
+            SET_UP(0x0800A702);
+            ((void (*)(int))0x0800A6E3)(1);
+            __asm volatile("isb");
+            SET_UP(0xA5F8);  /* screen */
+            SET_UP(0x15044); /* sensors */
+            SET_UP(0x7B50);  /* screen on */
+            /* that holds the touch chip in reset, and a timer of the original would let it go */
+            wait(10000);
+            SET_UP(0x14E60);
+            STEP = 0x4C41554E;
+            launch(0x750000 + pick * 0x20000);
+        }
         STATE = 3;
     }
-    if (!mask) {
-        __asm volatile("cpsie i");
-    }
+    ((void (*)(void))0x1896D)();
 }

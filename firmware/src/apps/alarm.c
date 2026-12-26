@@ -12,7 +12,7 @@
 
 SMALL_CODE_BEGIN
 
-void draw_alarm(void) {
+COLD void draw_alarm(void) {
     char b[24], *p;
     header("Alarm", PURPLE);
     p = num(b, h24 ? al_h : (al_h + 11) % 12 + 1, h24 ? 2 : 1);

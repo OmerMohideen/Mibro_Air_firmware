@@ -17,7 +17,6 @@ echo.
 > "%OUT%\ask.jlink" echo halt
 >>"%OUT%\ask.jlink" echo regs
 >>"%OUT%\ask.jlink" echo mem32 0x2003DF00 4
->>"%OUT%\ask.jlink" echo mem32 0x2003E4A4 4
 >>"%OUT%\ask.jlink" echo mem32 0x2003FFD0 C
 >>"%OUT%\ask.jlink" echo mem32 0x41200000 1
 >>"%OUT%\ask.jlink" echo mem32 0x400E00D4 1
@@ -27,7 +26,7 @@ echo.
 >>"%OUT%\ask.jlink" echo mem32 0x40000084 1
 >>"%OUT%\ask.jlink" echo mem32 0x40001010 1
 >>"%OUT%\ask.jlink" echo mem32 0x40001070 4
->>"%OUT%\ask.jlink" echo mem32 0x00023494 1
+>>"%OUT%\ask.jlink" echo mem32 0x00023490 1
 >>"%OUT%\ask.jlink" echo mem32 0x2002B08C 1
 >>"%OUT%\ask.jlink" echo mem32 0x2002BD0C 2
 >>"%OUT%\ask.jlink" echo mem32 0x2002B358 1
@@ -46,7 +45,7 @@ if "%MARK%"=="4D594F53" (
   echo RUNNING NOW: my system.
   goto end
 )
-if not "%HOOK%"=="FD3CF01A" (
+if not "%HOOK%"=="FD3EF01A" (
   echo RUNNING NOW: the original, WITHOUT my starter. The watch started the old copy.
   goto end
 )
@@ -78,7 +77,7 @@ if not defined ST if %TRY% LSS 10 (
 set "HOOK="
 set "PORT="
 set "MARK="
-for /f "tokens=3" %%A in ('findstr /b /c:"00023494 = " "%OUT%\%NAME%_%1.txt"') do set "HOOK=%%A"
+for /f "tokens=3" %%A in ('findstr /b /c:"00023490 = " "%OUT%\%NAME%_%1.txt"') do set "HOOK=%%A"
 for /f "tokens=3" %%A in ('findstr /b /c:"41200000 = " "%OUT%\%NAME%_%1.txt"') do set "PORT=%%A"
 for /f "tokens=4" %%A in ('findstr /b /c:"20037CB0 = " "%OUT%\%NAME%_%1.txt"') do set "MARK=%%A"
 echo Look %1: state %ST%, starter %HOOK%, buttons %PORT%, mark %MARK%

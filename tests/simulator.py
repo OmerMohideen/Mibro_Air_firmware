@@ -16,7 +16,8 @@ BUILD = ROOT / "build"
 def build_simulator():
     """Compiles the system for this computer. Returns the program."""
     BUILD.mkdir(exist_ok=True)
-    program = str(BUILD / ("simulator.exe" if sys.platform == "win32" else "simulator"))
+    # each script has its own copy, so they can run side by side
+    program = str(BUILD / f"simulator_{Path(sys.argv[0]).stem}{'.exe' if sys.platform == 'win32' else ''}")
     src = ROOT / "firmware/src"
     # everything except the hardware: simulator.c takes its place
     parts = [p for folder in ("gfx", "system", "ui", "apps") for p in sorted((src / folder).glob("*.c"))]

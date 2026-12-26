@@ -5,6 +5,9 @@
 
 float part(int v, int of);
 
+/* 0 to 1 while a page opens: quick at first, then gently to a stop */
+float grown(void);
+
 /* steps, active minutes, water: all real */
 void rings(float x, float y, float r, float hw);
 
@@ -33,6 +36,12 @@ char *mmss(char *p, u32 s);
 void cross_(float x, float y, float r, u32 c);
 
 void two_buttons(u32 c);
+
+/* lightning, 32 * k high */
+void bolt(float x, float y, float k, u32 c);
+
+/* on the watch face: a ring as long as the battery is full, with lightning */
+void charge_sign(void);
 
 void chevron(float x, float y, int d, u32 c);
 

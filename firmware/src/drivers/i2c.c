@@ -87,32 +87,33 @@ int bus_write(u32 b) {
     return ok;
 }
 
-/* sensors: read n bytes */
+/* sensors: read n registers in a row. Each one is asked for by itself, as the original does */
 int bus_get(int chip, int reg, u8 *to, int n) {
-    int ok = 0;
+    int ok = 1;
     WIRE = 1;
-    bus_start();
-    if (bus_write(chip * 2) && bus_write(reg)) {
+    for (int k = 0; k < n && ok; k++) {
         bus_start();
-        if (bus_write(chip * 2 + 1)) {
-            ok = 1;
-            for (int k = 0; k < n; k++) {
-                int v = 0;
-                sda_out(0);
-                for (int i = 0; i < 8; i++) {
-                    scl(1);
-                    v = v << 1 | sda_in();
-                    scl(0);
-                }
-                to[k] = v;
-                sda(k == n - 1);
-                sda_out(1);
+        ok = bus_write(chip * 2) && bus_write(reg + k);
+        if (ok) {
+            bus_start();
+            ok = bus_write(chip * 2 + 1);
+        }
+        if (ok) {
+            int v = 0;
+            sda_out(0);
+            for (int i = 0; i < 8; i++) {
                 scl(1);
+                v = v << 1 | sda_in();
                 scl(0);
             }
+            to[k] = v;
+            sda(1);
+            sda_out(1);
+            scl(1);
+            scl(0);
         }
+        bus_stop();
     }
-    bus_stop();
     WIRE = 0;
     return ok;
 }

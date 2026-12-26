@@ -1,6 +1,7 @@
 /* What the watch knows: settings, today's counts, battery, timers, workout and sleep. */
 #include "system/state.h"
 
+#include "apps/notices.h"
 #include "common.h"
 #include "drivers/motor.h"
 #include "system/clock.h"
@@ -45,7 +46,7 @@ u32 sw_time(u32 t) {
     return sw_total + (sw_on && t > sw_start ? t - sw_start : 0);
 }
 
-int dnd, move_on = 0, steps_hour; /* do not disturb; hourly reminder to move */
+int dnd, move_on = 0, steps_hour; /* do not disturb; reminder to move; the steps when it last saw a walk */
 
 /* workout: 1 running, 2 paused, 3 finished */
 int sp_kind, sp_on, sp_from, sp_beats, sp_n;
@@ -67,7 +68,7 @@ u32 buzz_end;
 int buzzing;
 
 void buzz(int t) {
-    if ((vib_on && !dnd) || alert) {
+    if ((vib_on && !dnd) || (alert && alert < NOTICE)) {
         motor(strength);
         buzzing = 1;
         buzz_end = now + t;

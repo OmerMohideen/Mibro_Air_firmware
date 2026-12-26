@@ -32,6 +32,9 @@ u32 rested;
 
 /* n processor steps (128 = 1 us) */
 static int stop_for(u32 n) {
+    /* interrupts still wake the processor, but wait: the SysTick one has no routine of its own */
+    u32 mask;
+    __asm volatile("mrs %0,primask\n cpsid i" : "=r"(mask));
     time_update();
     REG(0xE000ED10) &= ~4u;
     REG(0xE000E010) = 4;
@@ -50,6 +53,9 @@ static int stop_for(u32 n) {
     last_tick = 0;
     cycles += used_ + 40;
     rested += used_;
+    if (!mask) {
+        __asm volatile("cpsie i");
+    }
     return done && used_ < n + n / 2;
 }
 
@@ -67,6 +73,7 @@ void rest_ms(int ms) {
         } else {
             for (int i = 0; i < k; i++) {
                 wait_us(1000);
+                time_update(); /* SysTick wraps after 131 ms: a longer wait would lose time */
             }
         }
         ms -= k;

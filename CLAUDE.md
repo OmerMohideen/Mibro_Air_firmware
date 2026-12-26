@@ -4,7 +4,7 @@ Own watch system for the Mibro Air (XPAW001, HS6621AG, Cortex-M4F). Read `docs/H
 
 ## State
 
-- Released: 1.0.0. The source is 1.1.0, the next release, not released yet.
+- Released: 1.0.0 and 1.1.0 (26 December 2026). The next change to the firmware first raises `version.h`.
 - The number goes up from the last release, not with every try: only when a release is out does `version.h` get the next one. Tries before 1.1.0 had their own numbers (up to 1.4.3); those were never released, so do not use them.
 - The owner's watch holds the last try, 1.4.3 (UPDATE on 26 December 2026): the same code as 1.1.0 except for the number and the last lines of the .bat. The owner says it works fine, also with Bluetooth.
 - The direct starter ("permanent install 5") is on the owner's watch since 26 December 2026. `backup_PRIVATE/mibro_os_v30.bat` is the script from before the split into files.

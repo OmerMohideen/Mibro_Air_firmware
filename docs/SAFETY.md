@@ -16,7 +16,7 @@ These rules are why the watch can always be brought back.
 
 ## If something goes wrong
 
-- **My system crashes when starting:** after three failed starts the original stays on. Then run UPDATE with a good version.
+- **My system crashes when starting:** after three failed starts the original stays on. Then run UPDATE with a good version. If the watch freezes and restarts again and again instead, use `mibro_go_back_to_original.bat`: a restart by the watchdog may not count as a failed start.
 - **I want the original once:** hold the side button for 2 seconds and choose Original, or hold it for 6 seconds at power on.
 - **I want the original for good:** `mibro_go_back_to_original.bat`.
 - **The screen freezes completely:** switch the power off and on.

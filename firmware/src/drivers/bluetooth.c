@@ -105,7 +105,10 @@ __attribute__((section(".btpool"), aligned(8))) static u8 pools[0x800 + 0x300 + 
 FAR_DATA static u32 begun, advert;
 
 /* the service: the phone writes in one place and is notified from the other */
+/* versions of clang-format do not agree on the next line */
+/* clang-format off */
 #define UART(n) {0x9E, 0xCA, 0xDC, 0x24, 0x0E, 0xE5, 0xA9, 0xE0, 0x93, 0xF3, 0xA3, 0xB5, n, 0, 0x40, 0x6E}
+/* clang-format on */
 static const u8 SERVICE[16] = UART(1);
 
 static const struct {
